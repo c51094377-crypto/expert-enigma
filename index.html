@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>GLB 履帯結合・グループ化 (姿勢・角度完全保持版)</title>
+  <title>GLB 履帯結合・グループ化・範囲削除ツール</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     body {
@@ -68,6 +68,12 @@
       color: #fff;
       font-weight: 600;
     }
+    button.danger {
+      background: #dc2626;
+      border-color: #ef4444;
+      color: #fff;
+      font-weight: 600;
+    }
     button.success {
       background: #059669;
       border-color: #10b981;
@@ -105,6 +111,43 @@
       -webkit-overflow-scrolling: touch;
       overflow-x: hidden;
     }
+
+    /* モード切り替えタブ */
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: #121418;
+      border-bottom: 1px solid #2c313c;
+      padding: 5px;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .mode-tab-btn {
+      justify-content: center;
+      padding: 7px 4px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 5px;
+      background: #1e222b;
+      border: 1px solid #2c313c;
+      color: #9ca3af;
+    }
+    .mode-tab-btn.active-combine {
+      background: #7c3aed;
+      border-color: #8b5cf6;
+      color: #fff;
+    }
+    .mode-tab-btn.active-group {
+      background: #2563eb;
+      border-color: #3b82f6;
+      color: #fff;
+    }
+    .mode-tab-btn.active-delete {
+      background: #dc2626;
+      border-color: #ef4444;
+      color: #fff;
+    }
+
     .panel-section {
       display: flex;
       flex-direction: column;
@@ -443,7 +486,7 @@
 </head>
 <body>
   <header>
-    <h1>GLB 履帯結合・グループ化 (角度・姿勢完全保持版)</h1>
+    <h1>GLB 履帯結合・グループ化・範囲削除</h1>
     <div class="toolbar">
       <label class="file-label">
         GLB読込
@@ -456,7 +499,15 @@
 
   <div class="main-container">
     <aside>
-      <div class="panel-section">
+      <!-- モード切り替えタブ -->
+      <div class="mode-tabs">
+        <button id="tabCombineBtn" class="mode-tab-btn active-combine">🧩 結合</button>
+        <button id="tabGroupBtn" class="mode-tab-btn">📁 グループ</button>
+        <button id="tabDeleteBtn" class="mode-tab-btn">🗑 範囲削除</button>
+      </div>
+
+      <!-- 選択中メッシュ（結合・グループモード時表示） -->
+      <div class="panel-section" id="selectionPanelSection">
         <div class="panel-header">
           <span>選択中のメッシュ</span>
           <span class="badge" id="selectedCount">0</span>
@@ -468,20 +519,56 @@
         </div>
       </div>
 
-      <div class="controls-area">
+      <!-- 範囲削除専用パネル（範囲削除モード時のみ表示） -->
+      <div class="controls-area" id="deleteModeSection" style="display:none;">
+        <div class="execute-box" style="border-color:#7f1d1d;">
+          <div class="action-section-label" style="color:#fca5a5;">🗑 範囲ボックス操作（矢印ドラッグで範囲指定）</div>
+          <div class="group-btn-row">
+            <button id="delGizmoMoveBtn" class="gizmo-active" disabled>✥ 範囲移動</button>
+            <button id="delGizmoScaleBtn" disabled>⤢ 範囲サイズ(XYZ)</button>
+          </div>
+          <div class="quick-btn-group" style="grid-template-columns: 1fr 1fr;">
+            <button id="delCenterModelBtn" disabled>⊞ モデル中心へ配置</button>
+            <button id="delResetSizeBtn" disabled>⟲ サイズリセット</button>
+          </div>
+
+          <div class="pivot-coords">
+            <div class="coord-field"><span>幅X</span><input type="number" id="delSizeX" step="0.05" min="0.01" value="1.0" /></div>
+            <div class="coord-field"><span>高Y</span><input type="number" id="delSizeY" step="0.05" min="0.01" value="1.0" /></div>
+            <div class="coord-field"><span>奥Z</span><input type="number" id="delSizeZ" step="0.05" min="0.01" value="1.0" /></div>
+          </div>
+
+          <div class="rot-info" style="color:#fca5a5; border-color:#7f1d1d;">
+            範囲内ヒット数: <strong id="inRangeMeshCount">0</strong> 個のメッシュ
+          </div>
+
+          <button id="executeRangeDeleteBtn" class="danger" style="justify-content:center; padding:9px; font-size:13px;" disabled>
+            🗑 範囲内のメッシュを全て削除
+          </button>
+        </div>
+      </div>
+
+      <!-- 結合・グループ共通コントロール（結合・グループモード時表示） -->
+      <div class="controls-area" id="combineGroupControlsArea">
         <div class="execute-box">
           <input type="text" id="groupNameInput" placeholder="名前入力 (新規ならL1, 編集時は保持)" />
 
-          <div class="action-section-label">🧩 1メッシュ結合（角度・姿勢保持 ＆ 上書き対応）</div>
-          <div class="group-btn-row">
-            <button id="combineMeshLBtn" class="primary" style="background:#7c3aed; border-color:#8b5cf6;" disabled>[L] 結合 / 上書き</button>
-            <button id="combineMeshRBtn" class="primary" style="background:#c026d3; border-color:#d946ef;" disabled>[R] 結合 / 上書き</button>
+          <!-- 結合モード専用ボタン群 -->
+          <div id="combineActionArea">
+            <div class="action-section-label" style="margin-bottom:5px;">🧩 1メッシュ結合（角度・姿勢保持 ＆ 上書き対応）</div>
+            <div class="group-btn-row">
+              <button id="combineMeshLBtn" class="primary" style="background:#7c3aed; border-color:#8b5cf6;" disabled>[L] 結合 / 上書き</button>
+              <button id="combineMeshRBtn" class="primary" style="background:#c026d3; border-color:#d946ef;" disabled>[R] 結合 / 上書き</button>
+            </div>
           </div>
 
-          <div class="action-section-label">📁 グループ化（角度・姿勢保持 ＆ 上書き対応）</div>
-          <div class="group-btn-row">
-            <button id="mergeLBtn" class="primary" style="background:#2563eb;" disabled>[L] グループ化 / 上書き</button>
-            <button id="mergeRBtn" class="primary" style="background:#dc2626; border-color:#ef4444;" disabled>[R] グループ化 / 上書き</button>
+          <!-- グループモード専用ボタン群 -->
+          <div id="groupActionArea" style="display:none;">
+            <div class="action-section-label" style="margin-bottom:5px;">📁 グループ化（角度・姿勢保持 ＆ 上書き対応）</div>
+            <div class="group-btn-row">
+              <button id="mergeLBtn" class="primary" style="background:#2563eb;" disabled>[L] グループ化 / 上書き</button>
+              <button id="mergeRBtn" class="primary" style="background:#dc2626; border-color:#ef4444;" disabled>[R] グループ化 / 上書き</button>
+            </div>
           </div>
         </div>
 
@@ -578,7 +665,7 @@
         <button id="closeBannerBtn" style="padding:4px 8px; font-size:11px;">✕</button>
       </div>
 
-      <div class="hud-hint">
+      <div class="hud-hint" id="hudHint">
         <strong>操作:</strong> タップ: 選択 ｜ <strong>矢印ドラッグ: 中心・軸調整</strong> ｜ 空白ドラッグ: 視点回転
       </div>
       <div class="toast" id="toast"></div>
@@ -608,6 +695,28 @@
     const exportBtn = document.getElementById('exportBtn');
     const toastEl = document.getElementById('toast');
     const statusLogEl = document.getElementById('statusLog');
+    const hudHint = document.getElementById('hudHint');
+
+    // タブ・画面切替要素
+    const tabCombineBtn = document.getElementById('tabCombineBtn');
+    const tabGroupBtn = document.getElementById('tabGroupBtn');
+    const tabDeleteBtn = document.getElementById('tabDeleteBtn');
+    const selectionPanelSection = document.getElementById('selectionPanelSection');
+    const deleteModeSection = document.getElementById('deleteModeSection');
+    const combineGroupControlsArea = document.getElementById('combineGroupControlsArea');
+    const combineActionArea = document.getElementById('combineActionArea');
+    const groupActionArea = document.getElementById('groupActionArea');
+
+    // 範囲削除UI要素
+    const delGizmoMoveBtn = document.getElementById('delGizmoMoveBtn');
+    const delGizmoScaleBtn = document.getElementById('delGizmoScaleBtn');
+    const delCenterModelBtn = document.getElementById('delCenterModelBtn');
+    const delResetSizeBtn = document.getElementById('delResetSizeBtn');
+    const delSizeXInput = document.getElementById('delSizeX');
+    const delSizeYInput = document.getElementById('delSizeY');
+    const delSizeZInput = document.getElementById('delSizeZ');
+    const inRangeMeshCountEl = document.getElementById('inRangeMeshCount');
+    const executeRangeDeleteBtn = document.getElementById('executeRangeDeleteBtn');
 
     const ipadSaveBanner = document.getElementById('ipadSaveBanner');
     const ipadDownloadLink = document.getElementById('ipadDownloadLink');
@@ -637,6 +746,8 @@
     const testRotSlider = document.getElementById('testRotSlider');
     const testRotVal = document.getElementById('testRotVal');
     const resetTestRotBtn = document.getElementById('resetTestRotBtn');
+
+    let currentAppMode = 'combine'; // 'combine' | 'group' | 'delete'
 
     function logStatus(msg, isError = false) {
       statusLogEl.textContent = msg;
@@ -686,6 +797,27 @@
     pivotAnchor.visible = false;
     scene.add(pivotAnchor);
 
+    // 範囲削除用の3D範囲ボックス
+    const deleteRangeBoxGroup = new THREE.Group();
+    const deleteBoxGeo = new THREE.BoxGeometry(1, 1, 1);
+    const deleteBoxMat = new THREE.MeshBasicMaterial({
+      color: 0xef4444,
+      transparent: true,
+      opacity: 0.22,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    const deleteBoxMesh = new THREE.Mesh(deleteBoxGeo, deleteBoxMat);
+    const deleteBoxEdges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(deleteBoxGeo),
+      new THREE.LineBasicMaterial({ color: 0xf87171, depthTest: false })
+    );
+    deleteRangeBoxGroup.add(deleteBoxMesh);
+    deleteRangeBoxGroup.add(deleteBoxEdges);
+    deleteRangeBoxGroup.visible = false;
+    deleteRangeBoxGroup.renderOrder = 998;
+    scene.add(deleteRangeBoxGroup);
+
     const transformControls = new TransformControls(camera, renderer.domElement);
     transformControls.setSpace('local');
     transformControls.setSize(0.6);
@@ -700,6 +832,19 @@
     });
 
     transformControls.addEventListener('change', () => {
+      if (currentAppMode === 'delete') {
+        if (!deleteRangeBoxGroup.visible) return;
+        // マイナススケール防止
+        deleteRangeBoxGroup.scale.x = Math.max(0.005, Math.abs(deleteRangeBoxGroup.scale.x));
+        deleteRangeBoxGroup.scale.y = Math.max(0.005, Math.abs(deleteRangeBoxGroup.scale.y));
+        deleteRangeBoxGroup.scale.z = Math.max(0.005, Math.abs(deleteRangeBoxGroup.scale.z));
+        delSizeXInput.value = Number(deleteRangeBoxGroup.scale.x.toFixed(3));
+        delSizeYInput.value = Number(deleteRangeBoxGroup.scale.y.toFixed(3));
+        delSizeZInput.value = Number(deleteRangeBoxGroup.scale.z.toFixed(3));
+        updateRangeDeletePreview();
+        return;
+      }
+
       if (!pivotAnchor.visible) return;
       hasCustomPivotPos = true;
       currentPivotWorldPos.copy(pivotAnchor.position);
@@ -712,10 +857,12 @@
     const selectableMeshes = [];
     const selectedMeshes = new Set();
     const groupedMeshes = new Set();
+    const deleteCandidateMeshes = new Set();
 
     const originalMaterials = new Map();
     const highlightOverlays = new Map();
     const groupedOverlays = new Map();
+    const deleteOverlays = new Map();
     const createdItems = [];
 
     let editingTarget = null;
@@ -725,6 +872,7 @@
     let isPickingPivot = false;
     let hasCustomPivotPos = false;
     let gizmoMode = 'translate';
+    let delGizmoMode = 'translate';
     let baseModelScale = 1.0;
 
     const currentPivotWorldPos = new THREE.Vector3();
@@ -740,11 +888,268 @@
       showToast._timer = setTimeout(() => toastEl.classList.remove('show'), 2600);
     }
 
+    // アプリモード切替処理（結合 / グループ / 範囲削除）
+    function switchAppMode(mode) {
+      currentAppMode = mode;
+
+      tabCombineBtn.className = 'mode-tab-btn' + (mode === 'combine' ? ' active-combine' : '');
+      tabGroupBtn.className = 'mode-tab-btn' + (mode === 'group' ? ' active-group' : '');
+      tabDeleteBtn.className = 'mode-tab-btn' + (mode === 'delete' ? ' active-delete' : '');
+
+      if (mode === 'delete') {
+        selectionPanelSection.style.display = 'none';
+        combineGroupControlsArea.style.display = 'none';
+        deleteModeSection.style.display = 'flex';
+        pivotAnchor.visible = false;
+        isPickingPivot = false;
+        pickPivotBtn.classList.remove('mode-active');
+        viewport.classList.remove('picking-pivot');
+
+        hudHint.innerHTML = '<strong>範囲削除モード:</strong> 矢印ドラッグでXYZ範囲を調整し「範囲内のメッシュを全て削除」を押下';
+
+        if (loadedRoot) {
+          deleteRangeBoxGroup.visible = true;
+          setDeleteGizmoMode(delGizmoMode);
+          updateRangeDeletePreview();
+        } else {
+          deleteRangeBoxGroup.visible = false;
+          transformControls.detach();
+          transformControls.visible = false;
+          transformControls.enabled = false;
+        }
+      } else {
+        // 範囲削除のプレビューハイライトを解除
+        clearDeletePreviewOverlays();
+        deleteRangeBoxGroup.visible = false;
+
+        selectionPanelSection.style.display = 'flex';
+        combineGroupControlsArea.style.display = 'flex';
+        deleteModeSection.style.display = 'none';
+
+        combineActionArea.style.display = (mode === 'combine') ? 'block' : 'none';
+        groupActionArea.style.display = (mode === 'group') ? 'block' : 'none';
+
+        hudHint.innerHTML = '<strong>操作:</strong> タップ: 選択 ｜ <strong>矢印ドラッグ: 中心・軸調整</strong> ｜ 空白ドラッグ: 視点回転';
+
+        if (selectedMeshes.size > 0) {
+          pivotAnchor.visible = true;
+          setGizmoMode(gizmoMode);
+        } else {
+          pivotAnchor.visible = false;
+          transformControls.detach();
+          transformControls.visible = false;
+          transformControls.enabled = false;
+        }
+      }
+      updateUI();
+    }
+
+    tabCombineBtn.addEventListener('click', () => switchAppMode('combine'));
+    tabGroupBtn.addEventListener('click', () => switchAppMode('group'));
+    tabDeleteBtn.addEventListener('click', () => switchAppMode('delete'));
+
+    function setDeleteGizmoMode(mode) {
+      delGizmoMode = mode;
+      delGizmoMoveBtn.classList.toggle('gizmo-active', mode === 'translate');
+      delGizmoScaleBtn.classList.toggle('gizmo-active', mode === 'scale');
+
+      if (!deleteRangeBoxGroup.visible || currentAppMode !== 'delete') {
+        transformControls.detach();
+        transformControls.visible = false;
+        transformControls.enabled = false;
+      } else {
+        transformControls.setMode(mode);
+        transformControls.attach(deleteRangeBoxGroup);
+        transformControls.visible = true;
+        transformControls.enabled = true;
+        transformControls.setSize(0.85);
+      }
+    }
+
+    delGizmoMoveBtn.addEventListener('click', () => setDeleteGizmoMode('translate'));
+    delGizmoScaleBtn.addEventListener('click', () => setDeleteGizmoMode('scale'));
+
+    function initDeleteBoxToModelCenter() {
+      if (!loadedRoot) return;
+      const box = new THREE.Box3().setFromObject(loadedRoot);
+      if (!box.isEmpty()) {
+        const center = box.getCenter(new THREE.Vector3());
+        const size = box.getSize(new THREE.Vector3());
+        const initX = Math.max(0.05, size.x * 0.4);
+        const initY = Math.max(0.05, size.y * 0.4);
+        const initZ = Math.max(0.05, size.z * 0.4);
+        deleteRangeBoxGroup.position.copy(center);
+        deleteRangeBoxGroup.rotation.set(0, 0, 0);
+        deleteRangeBoxGroup.scale.set(initX, initY, initZ);
+        delSizeXInput.value = Number(initX.toFixed(3));
+        delSizeYInput.value = Number(initY.toFixed(3));
+        delSizeZInput.value = Number(initZ.toFixed(3));
+      } else {
+        deleteRangeBoxGroup.position.set(0, 0, 0);
+        deleteRangeBoxGroup.scale.set(1, 1, 1);
+      }
+      deleteRangeBoxGroup.updateMatrixWorld(true);
+      if (currentAppMode === 'delete') {
+        updateRangeDeletePreview();
+      }
+    }
+
+    delCenterModelBtn.addEventListener('click', () => {
+      if (!loadedRoot) return;
+      const box = new THREE.Box3().setFromObject(loadedRoot);
+      if (!box.isEmpty()) {
+        deleteRangeBoxGroup.position.copy(box.getCenter(new THREE.Vector3()));
+        deleteRangeBoxGroup.updateMatrixWorld(true);
+        updateRangeDeletePreview();
+        showToast('削除範囲をモデルの中心に移動しました');
+      }
+    });
+
+    delResetSizeBtn.addEventListener('click', () => {
+      initDeleteBoxToModelCenter();
+      showToast('削除範囲のサイズをリセットしました');
+    });
+
+    function updateDeleteBoxFromInputs() {
+      const sx = Math.max(0.005, parseFloat(delSizeXInput.value) || 0.05);
+      const sy = Math.max(0.005, parseFloat(delSizeYInput.value) || 0.05);
+      const sz = Math.max(0.005, parseFloat(delSizeZInput.value) || 0.05);
+      deleteRangeBoxGroup.scale.set(sx, sy, sz);
+      deleteRangeBoxGroup.updateMatrixWorld(true);
+      updateRangeDeletePreview();
+    }
+    delSizeXInput.addEventListener('input', updateDeleteBoxFromInputs);
+    delSizeYInput.addEventListener('input', updateDeleteBoxFromInputs);
+    delSizeZInput.addEventListener('input', updateDeleteBoxFromInputs);
+
+    function clearDeletePreviewOverlays() {
+      deleteOverlays.forEach((overlay, uuid) => {
+        const mesh = selectableMeshes.find(m => m.uuid === uuid);
+        if (mesh && overlay.wireMesh) {
+          mesh.remove(overlay.wireMesh);
+          overlay.wireMesh.geometry.dispose();
+          overlay.wireMesh.material.dispose();
+        }
+        if (overlay.boxHelper) {
+          scene.remove(overlay.boxHelper);
+          overlay.boxHelper.dispose();
+        }
+      });
+      deleteOverlays.clear();
+      deleteCandidateMeshes.clear();
+    }
+
+    function updateRangeDeletePreview() {
+      clearDeletePreviewOverlays();
+      if (!loadedRoot || currentAppMode !== 'delete' || !deleteRangeBoxGroup.visible) {
+        inRangeMeshCountEl.textContent = '0';
+        executeRangeDeleteBtn.disabled = true;
+        return;
+      }
+
+      deleteRangeBoxGroup.updateMatrixWorld(true);
+      const rangeBox = new THREE.Box3().setFromCenterAndSize(
+        deleteRangeBoxGroup.position,
+        deleteRangeBoxGroup.scale
+      );
+
+      selectableMeshes.forEach(mesh => {
+        if (!mesh.parent) return;
+        mesh.updateWorldMatrix(true, false);
+        const meshBox = new THREE.Box3().setFromObject(mesh);
+        if (!meshBox.isEmpty() && rangeBox.intersectsBox(meshBox)) {
+          deleteCandidateMeshes.add(mesh);
+
+          const wireGeo = new THREE.WireframeGeometry(mesh.geometry);
+          const wireMat = new THREE.LineBasicMaterial({
+            color: 0xff3333,
+            depthTest: false,
+            transparent: true,
+            opacity: 0.9
+          });
+          const wireMesh = new THREE.LineSegments(wireGeo, wireMat);
+          mesh.add(wireMesh);
+
+          const boxHelper = new THREE.BoxHelper(mesh, 0xff4444);
+          scene.add(boxHelper);
+
+          deleteOverlays.set(mesh.uuid, { wireMesh, boxHelper });
+        }
+      });
+
+      inRangeMeshCountEl.textContent = deleteCandidateMeshes.size;
+      executeRangeDeleteBtn.disabled = deleteCandidateMeshes.size === 0;
+    }
+
+    executeRangeDeleteBtn.addEventListener('click', () => {
+      if (deleteCandidateMeshes.size === 0 || !loadedRoot) return;
+
+      resetActiveTestRotation();
+      const targetsToDelete = Array.from(deleteCandidateMeshes);
+      clearDeletePreviewOverlays();
+
+      let deletedCount = 0;
+      targetsToDelete.forEach(mesh => {
+        // 選択中やグループ済みリストからもクリーンアップ
+        if (selectedMeshes.has(mesh)) {
+          removeHighlight(mesh);
+          selectedMeshes.delete(mesh);
+        }
+        if (groupedMeshes.has(mesh)) {
+          removeGroupedRedHighlight(mesh);
+          groupedMeshes.delete(mesh);
+        }
+        if (originalMaterials.has(mesh.uuid)) {
+          originalMaterials.delete(mesh.uuid);
+        }
+
+        // 作成済みアイテムリストに単体メッシュとして登録されていた場合は除外
+        const itemIdx = createdItems.findIndex(entry => entry.object === mesh);
+        if (itemIdx !== -1) {
+          createdItems.splice(itemIdx, 1);
+          if (editingTarget && editingTarget.object === mesh) {
+            editingTarget = null;
+          }
+        }
+
+        if (mesh.parent) {
+          mesh.parent.remove(mesh);
+        }
+
+        const selIdx = selectableMeshes.indexOf(mesh);
+        if (selIdx !== -1) {
+          selectableMeshes.splice(selIdx, 1);
+        }
+
+        if (mesh.geometry) mesh.geometry.dispose();
+        deletedCount++;
+      });
+
+      // 中身が空になったグループがあればリストから整理
+      for (let i = createdItems.length - 1; i >= 0; i--) {
+        const entry = createdItems[i];
+        if (entry.type === 'group') {
+          const remainingMeshes = entry.object.children.filter(c => c.isMesh);
+          if (remainingMeshes.length === 0) {
+            if (entry.object.parent) entry.object.parent.remove(entry.object);
+            createdItems.splice(i, 1);
+          }
+        }
+      }
+
+      updateRangeDeletePreview();
+      updateUI();
+      logStatus(`範囲内のメッシュ ${deletedCount} 個を削除しました`);
+      showToast(`${deletedCount} 個のメッシュを削除しました`);
+    });
+
     function setGizmoMode(mode) {
       gizmoMode = mode;
       gizmoMoveBtn.classList.toggle('gizmo-active', mode === 'translate');
       gizmoRotateBtn.classList.toggle('gizmo-active', mode === 'rotate');
       gizmoHideBtn.classList.toggle('gizmo-active', mode === 'none');
+
+      if (currentAppMode === 'delete') return;
 
       if (!pivotAnchor.visible || mode === 'none') {
         transformControls.detach();
@@ -767,7 +1172,9 @@
       axisScaleVal.textContent = `${userMult.toFixed(1)}x`;
       const markerScale = Math.max(0.05, baseModelScale * userMult);
       pivotAnchor.scale.setScalar(markerScale);
-      transformControls.setSize(Math.max(0.3, Math.min(1.3, userMult * 0.95)));
+      if (currentAppMode !== 'delete') {
+        transformControls.setSize(Math.max(0.3, Math.min(1.3, userMult * 0.95)));
+      }
     }
     axisScaleSlider.addEventListener('input', updateAxisVisualScale);
 
@@ -827,10 +1234,12 @@
 
       pivotAnchor.position.copy(vec3Pos);
       pivotAnchor.quaternion.copy(effectiveQuat);
-      pivotAnchor.visible = true;
 
-      syncUIFromPivotAnchor();
-      setGizmoMode(gizmoMode);
+      if (currentAppMode !== 'delete') {
+        pivotAnchor.visible = true;
+        syncUIFromPivotAnchor();
+        setGizmoMode(gizmoMode);
+      }
     }
 
     preserveOrientationChk.addEventListener('change', () => {
@@ -852,9 +1261,11 @@
     function computeAutoCenterAndOrientation() {
       if (selectedMeshes.size === 0) {
         pivotAnchor.visible = false;
-        transformControls.detach();
-        transformControls.visible = false;
-        transformControls.enabled = false;
+        if (currentAppMode !== 'delete') {
+          transformControls.detach();
+          transformControls.visible = false;
+          transformControls.enabled = false;
+        }
         hasCustomPivotPos = false;
         currentPivotWorldQuat.identity();
         return;
@@ -1147,9 +1558,11 @@
       hasCustomPivotPos = false;
       currentPivotWorldQuat.identity();
       pivotAnchor.visible = false;
-      transformControls.detach();
-      transformControls.visible = false;
-      transformControls.enabled = false;
+      if (currentAppMode !== 'delete') {
+        transformControls.detach();
+        transformControls.visible = false;
+        transformControls.enabled = false;
+      }
       isPickingPivot = false;
       pickPivotBtn.classList.remove('mode-active');
       viewport.classList.remove('picking-pivot');
@@ -1159,6 +1572,7 @@
     function updateUI() {
       selectedCountEl.textContent = selectedMeshes.size;
       const hasSel = selectedMeshes.size >= 1 && Boolean(loadedRoot);
+      const hasModel = Boolean(loadedRoot);
 
       mergeLBtn.disabled = !hasSel;
       mergeRBtn.disabled = !hasSel;
@@ -1173,6 +1587,11 @@
       applyMeshPivotOnlyBtn.disabled = !hasSel;
       testSelectedMeshBtn.disabled = !hasSel;
       clearSelectionBtn.disabled = selectedMeshes.size === 0;
+
+      delGizmoMoveBtn.disabled = !hasModel;
+      delGizmoScaleBtn.disabled = !hasModel;
+      delCenterModelBtn.disabled = !hasModel;
+      delResetSizeBtn.disabled = !hasModel;
 
       if (editingTarget) {
         selectedCountEl.classList.add('editing');
@@ -1275,11 +1694,15 @@
           reselectBtn.textContent = (editingTarget && editingTarget.object === obj) ? '編集中' : '再選択';
           reselectBtn.onclick = (e) => {
             e.stopPropagation();
+            if (currentAppMode === 'delete') {
+              switchAppMode(entry.type === 'group' ? 'group' : 'combine');
+            }
             clearAllSelections();
 
             editingTarget = entry;
 
             if (entry.type === 'group') {
+              switchAppMode('group');
               obj.traverse(child => {
                 if (child.isMesh) {
                   selectedMeshes.add(child);
@@ -1287,6 +1710,7 @@
                 }
               });
             } else if (obj.isMesh) {
+              switchAppMode('combine');
               selectedMeshes.add(obj);
               applyHighlight(obj);
             }
@@ -1296,7 +1720,6 @@
             const worldQuat = new THREE.Quaternion();
             obj.getWorldPosition(worldPos);
             obj.getWorldQuaternion(worldQuat);
-            // 再選択時も元のオブジェクトの「回転姿勢（角度）」をピボットに完全に引き継ぐ
             setPivotTransform(worldPos, worldQuat, true);
 
             updateUI();
@@ -1345,13 +1768,11 @@
       return name;
     }
 
-    // ① グループ化 / 上書き追加（角度・姿勢完全保持）
     function executeGroupMerge(prefix) {
       if (selectedMeshes.size === 0 || !loadedRoot) return;
 
       resetActiveTestRotation();
 
-      // ピボットに設定されている回転クォータニオン（傾き・角度）をそのまま保持
       const pivotWorldPos = pivotAnchor.position.clone();
       const pivotWorldQuat = pivotAnchor.quaternion.clone();
 
@@ -1404,15 +1825,12 @@
       showToast(`グループ「${groupName}」を更新しました`);
     }
 
-    // ② 1メッシュ結合 / 上書きアップデート（角度・姿勢・回転を完全に保持）
     function executeCombineIntoSingleMesh(prefix) {
       if (selectedMeshes.size === 0 || !loadedRoot) return;
 
       resetActiveTestRotation();
 
       const meshesToCombine = Array.from(selectedMeshes);
-      
-      // ユーザーが指定・調整した回転姿勢（クォータニオン）と位置を完全に取得
       const pivotWorldPos = pivotAnchor.position.clone();
       const pivotWorldQuat = pivotAnchor.quaternion.clone();
 
@@ -1455,7 +1873,6 @@
         if (existingMesh.geometry) existingMesh.geometry.dispose();
       } else {
         targetMeshName = getNextName(prefix);
-        // 新規結合時も、選択されたピボットの「位置」と「回転姿勢（角度）」を完全に行列に合成する
         targetWorldMat = new THREE.Matrix4().compose(
           pivotWorldPos,
           pivotWorldQuat,
@@ -1580,6 +1997,7 @@
 
       loader.load(url, (gltf) => {
         clearAllSelections();
+        clearDeletePreviewOverlays();
         if (loadedRoot) {
           scene.remove(loadedRoot);
         }
@@ -1625,6 +2043,13 @@
           controls.update();
         }
 
+        initDeleteBoxToModelCenter();
+        if (currentAppMode === 'delete') {
+          deleteRangeBoxGroup.visible = true;
+          setDeleteGizmoMode(delGizmoMode);
+          updateRangeDeletePreview();
+        }
+
         exportBtn.disabled = false;
         updateUI();
         logStatus(`読込完了: ${file.name} (メッシュ数: ${selectableMeshes.length})`);
@@ -1641,6 +2066,7 @@
 
       logStatus('GLB書き出し処理を開始しています...');
       resetActiveTestRotation();
+      clearDeletePreviewOverlays();
 
       const previouslySelected = Array.from(selectedMeshes);
       clearAllSelections();
@@ -1674,7 +2100,7 @@
 
               restoreExportState(previouslySelected);
               const sizeKB = Math.round(result.byteLength / 1024);
-              logStatus(`書き出し成功 (${sizeKB} KB): 上部のマットから保存できます`);
+              logStatus(`書き出し成功 (${sizeKB} KB): 上部の「タップして保存」からも保存できます`);
               showToast('GLBの書き出しに成功しました！');
             } catch (blobErr) {
               logStatus(`保存エラー: ${blobErr.message}`, true);
@@ -1699,6 +2125,9 @@
         selectedMeshes.add(m);
         applyHighlight(m);
       });
+      if (currentAppMode === 'delete') {
+        updateRangeDeletePreview();
+      }
       updateUI();
     }
 
@@ -1712,6 +2141,7 @@
 
     renderer.domElement.addEventListener('pointerup', (e) => {
       if (isDraggingGizmo || transformControls.axis !== null) return;
+      if (currentAppMode === 'delete') return;
 
       const moveDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
       if (moveDist > 8) return;
@@ -1748,6 +2178,7 @@
       requestAnimationFrame(animate);
       controls.update();
       highlightOverlays.forEach(({ boxHelper }) => boxHelper.update());
+      deleteOverlays.forEach(({ boxHelper }) => boxHelper.update());
       renderer.render(scene, camera);
     }
     animate();
