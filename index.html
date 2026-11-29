@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>GLB 履帯結合・グループ化・範囲削除ツール</title>
+  <title>GLB 履帯結合・グループ化・範囲削除ツール (各色保持対応)</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     body {
@@ -498,14 +498,12 @@
 
   <div class="main-container">
     <aside>
-      <!-- モード切り替えタブ -->
       <div class="mode-tabs">
         <button id="tabCombineBtn" class="mode-tab-btn active-combine">🧩 結合</button>
         <button id="tabGroupBtn" class="mode-tab-btn">📁 グループ</button>
         <button id="tabDeleteBtn" class="mode-tab-btn">🗑 範囲削除</button>
       </div>
 
-      <!-- 選択中メッシュ（結合・グループモード時表示） -->
       <div class="panel-section" id="selectionPanelSection">
         <div class="panel-header">
           <span>選択中のメッシュ</span>
@@ -518,7 +516,6 @@
         </div>
       </div>
 
-      <!-- 範囲削除専用パネル（範囲削除モード時のみ表示） -->
       <div class="controls-area" id="deleteModeSection" style="display:none;">
         <div class="execute-box" style="border-color:#7f1d1d;">
           <div class="action-section-label" style="color:#fca5a5;">🗑 範囲ボックス操作（実体頂点で厳密判定）</div>
@@ -552,21 +549,18 @@
         </div>
       </div>
 
-      <!-- 結合・グループ共通コントロール（結合・グループモード時表示） -->
       <div class="controls-area" id="combineGroupControlsArea">
         <div class="execute-box">
           <input type="text" id="groupNameInput" placeholder="名前入力 (新規ならL1, 編集時は保持)" />
 
-          <!-- 結合モード専用ボタン群 -->
           <div id="combineActionArea">
-            <div class="action-section-label" style="margin-bottom:5px;">🧩 1メッシュ結合（角度・姿勢保持 ＆ 上書き対応）</div>
+            <div class="action-section-label" style="margin-bottom:5px;">🧩 1メッシュ結合（各色保持・角度保持・上書き）</div>
             <div class="group-btn-row">
               <button id="combineMeshLBtn" class="primary" style="background:#7c3aed; border-color:#8b5cf6;" disabled>[L] 結合 / 上書き</button>
               <button id="combineMeshRBtn" class="primary" style="background:#c026d3; border-color:#d946ef;" disabled>[R] 結合 / 上書き</button>
             </div>
           </div>
 
-          <!-- グループモード専用ボタン群 -->
           <div id="groupActionArea" style="display:none;">
             <div class="action-section-label" style="margin-bottom:5px;">📁 グループ化（角度・姿勢保持 ＆ 上書き対応）</div>
             <div class="group-btn-row">
@@ -800,7 +794,6 @@
     pivotAnchor.visible = false;
     scene.add(pivotAnchor);
 
-    // 範囲削除用の3D範囲ボックス（タップ判定を遮らないように raycast を無効化）
     const deleteRangeBoxGroup = new THREE.Group();
     const deleteBoxGeo = new THREE.BoxGeometry(1, 1, 1);
     const deleteBoxMat = new THREE.MeshBasicMaterial({
@@ -1038,7 +1031,6 @@
       deleteCandidateMeshes.clear();
     }
 
-    // バウンディングボックスではなく「実際のメッシュ頂点（または重心）」が範囲内に含まれているかで厳密判定
     function isMeshInsideRangeBox(mesh, rangeBox, strictCenterOnly) {
       if (!mesh.geometry || !mesh.geometry.attributes.position) return false;
       mesh.updateWorldMatrix(true, false);
@@ -1061,11 +1053,9 @@
         if (sampled > 0) center.divideScalar(sampled);
         return rangeBox.containsPoint(center);
       } else {
-        // まず大まかなAABBで明らかに範囲外のメッシュを高速除外
         const roughBox = new THREE.Box3().setFromObject(mesh);
         if (roughBox.isEmpty() || !rangeBox.intersectsBox(roughBox)) return false;
 
-        // 実際の頂点が1つでも範囲ボックス内に入っているかチェック
         for (let i = 0; i < count; i++) {
           v.fromBufferAttribute(posAttr, i).applyMatrix4(mesh.matrixWorld);
           if (rangeBox.containsPoint(v)) {
@@ -1096,7 +1086,6 @@
         if (isMeshInsideRangeBox(mesh, rangeBox, strictCenterOnly)) {
           deleteCandidateMeshes.add(mesh);
 
-          // 空間のBoxHelperは使わず、メッシュ自体のエッジ線のみを赤く表示
           const wireGeo = new THREE.WireframeGeometry(mesh.geometry);
           const wireMat = new THREE.LineBasicMaterial({
             color: 0xff3333,
@@ -1455,7 +1444,6 @@
       showToast(`「${firstMesh.name}」のローカル軸で回転テストします`);
     });
 
-    // 邪魔な空間バウンディングボックス(BoxHelper)を削除し、メッシュ実体のみをハイライト
     function applyHighlight(mesh) {
       if (highlightOverlays.has(mesh.uuid)) return;
 
@@ -1854,6 +1842,7 @@
       showToast(`グループ「${groupName}」を更新しました`);
     }
 
+    // ② 1メッシュ結合 (各パーツのマテリアルを保持・マルチマテリアル化する改修版)
     function executeCombineIntoSingleMesh(prefix) {
       if (selectedMeshes.size === 0 || !loadedRoot) return;
 
@@ -1890,7 +1879,10 @@
           if (origGeo.index) origGeo = origGeo.toNonIndexed();
           origGeo.applyMatrix4(existingMesh.matrixWorld);
           
-          const tempMesh = new THREE.Mesh(origGeo, existingMesh.material);
+          // 既存メッシュのマルチマテリアル対応
+          const origMats = Array.isArray(existingMesh.material) ? existingMesh.material : [existingMesh.material];
+          // 既存メッシュがgroupsを持っていた場合を考慮しつつ一時メッシュ化
+          const tempMesh = new THREE.Mesh(origGeo, origMats);
           meshesToCombine.unshift(tempMesh);
         }
 
@@ -1911,14 +1903,10 @@
 
       const targetWorldInv = targetWorldMat.clone().invert();
       const normalizedGeos = [];
-      let baseSourceMaterial = null;
+      const collectedMaterials = [];
 
       meshesToCombine.forEach(mesh => {
         if (!mesh.geometry || !mesh.geometry.attributes.position) return;
-
-        if (!baseSourceMaterial) {
-          baseSourceMaterial = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
-        }
 
         mesh.updateWorldMatrix(true, false);
         const toNewLocalMat = new THREE.Matrix4().multiplyMatrices(targetWorldInv, mesh.matrixWorld);
@@ -1942,7 +1930,28 @@
             geo.deleteAttribute(attrName);
           }
         }
-        geo.clearGroups();
+
+        // 各パーツのマテリアル配列を収集し、マルチマテリアルインデックス(groups)を構築
+        const meshMats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        
+        if (geo.groups && geo.groups.length > 0) {
+          // すでにグループ（マルチマテリアル）を持っている場合
+          const clonedGroups = geo.groups.map(g => {
+            const matToAssign = meshMats[g.materialIndex] || meshMats[0];
+            const newMatIdx = collectedMaterials.length;
+            collectedMaterials.push(matToAssign);
+            return { start: g.start, count: g.count, materialIndex: newMatIdx };
+          });
+          geo.clearGroups();
+          clonedGroups.forEach(g => geo.addGroup(g.start, g.count, g.materialIndex));
+        } else {
+          // 単一マテリアルの場合
+          const matToAssign = meshMats[0] || new THREE.MeshStandardMaterial({ color: 0x888888 });
+          const newMatIdx = collectedMaterials.length;
+          collectedMaterials.push(matToAssign);
+          geo.clearGroups();
+          geo.addGroup(0, posCount, newMatIdx);
+        }
 
         normalizedGeos.push(geo);
       });
@@ -1952,7 +1961,8 @@
         return;
       }
 
-      const mergedGeometry = BufferGeometryUtils.mergeGeometries(normalizedGeos, false);
+      // 各パーツの材質インデックス(groups)を維持したままジオメトリを統合
+      const mergedGeometry = BufferGeometryUtils.mergeGeometries(normalizedGeos, true);
       normalizedGeos.forEach(g => g.dispose());
 
       if (!mergedGeometry) {
@@ -1963,16 +1973,14 @@
       mergedGeometry.computeBoundingBox();
       mergedGeometry.computeBoundingSphere();
 
-      const cleanMaterial = new THREE.MeshStandardMaterial({
-        name: `${prefix}_CombinedMat`,
-        color: (baseSourceMaterial && baseSourceMaterial.color) ? baseSourceMaterial.color.clone() : new THREE.Color(0x888888),
-        map: (baseSourceMaterial && baseSourceMaterial.map) ? baseSourceMaterial.map : null,
-        roughness: (baseSourceMaterial && typeof baseSourceMaterial.roughness === 'number') ? baseSourceMaterial.roughness : 0.6,
-        metalness: (baseSourceMaterial && typeof baseSourceMaterial.metalness === 'number') ? baseSourceMaterial.metalness : 0.2,
-        side: THREE.DoubleSide
+      // 各パーツの元色・質感をすべて保持したマルチマテリアル配列を設定
+      const finalMaterials = collectedMaterials.map(mat => {
+        const m = mat.clone();
+        if ('side' in m) m.side = THREE.DoubleSide;
+        return m;
       });
 
-      const mergedMesh = new THREE.Mesh(mergedGeometry, cleanMaterial);
+      const mergedMesh = new THREE.Mesh(mergedGeometry, finalMaterials);
       mergedMesh.name = targetMeshName;
 
       loadedRoot.add(mergedMesh);
@@ -2002,8 +2010,8 @@
       editingTarget = null;
       groupNameInput.value = '';
       updateUI();
-      logStatus(`「${targetMeshName}」として角度・姿勢を保持したまま上書き結合完了`);
-      showToast(`「${targetMeshName}」に上書き結合しました`);
+      logStatus(`「${targetMeshName}」として各色・姿勢を保持したまま上書き結合完了`);
+      showToast(`「${targetMeshName}」に各色を保持して上書き結合しました`);
     }
 
     mergeLBtn.addEventListener('click', () => executeGroupMerge('L'));
