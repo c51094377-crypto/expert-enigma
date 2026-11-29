@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>GLB 履帯結合・グループ化・範囲削除ツール (各色保持対応)</title>
+  <title>GLB 履帯結合・グループ化・範囲削除ツール (各色完全保持対応)</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     body {
@@ -1879,9 +1879,7 @@
           if (origGeo.index) origGeo = origGeo.toNonIndexed();
           origGeo.applyMatrix4(existingMesh.matrixWorld);
           
-          // 既存メッシュのマルチマテリアル対応
           const origMats = Array.isArray(existingMesh.material) ? existingMesh.material : [existingMesh.material];
-          // 既存メッシュがgroupsを持っていた場合を考慮しつつ一時メッシュ化
           const tempMesh = new THREE.Mesh(origGeo, origMats);
           meshesToCombine.unshift(tempMesh);
         }
@@ -1931,11 +1929,9 @@
           }
         }
 
-        // 各パーツのマテリアル配列を収集し、マルチマテリアルインデックス(groups)を構築
         const meshMats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
         
         if (geo.groups && geo.groups.length > 0) {
-          // すでにグループ（マルチマテリアル）を持っている場合
           const clonedGroups = geo.groups.map(g => {
             const matToAssign = meshMats[g.materialIndex] || meshMats[0];
             const newMatIdx = collectedMaterials.length;
@@ -1945,7 +1941,6 @@
           geo.clearGroups();
           clonedGroups.forEach(g => geo.addGroup(g.start, g.count, g.materialIndex));
         } else {
-          // 単一マテリアルの場合
           const matToAssign = meshMats[0] || new THREE.MeshStandardMaterial({ color: 0x888888 });
           const newMatIdx = collectedMaterials.length;
           collectedMaterials.push(matToAssign);
@@ -1961,7 +1956,6 @@
         return;
       }
 
-      // 各パーツの材質インデックス(groups)を維持したままジオメトリを統合
       const mergedGeometry = BufferGeometryUtils.mergeGeometries(normalizedGeos, true);
       normalizedGeos.forEach(g => g.dispose());
 
@@ -1973,7 +1967,6 @@
       mergedGeometry.computeBoundingBox();
       mergedGeometry.computeBoundingSphere();
 
-      // 各パーツの元色・質感をすべて保持したマルチマテリアル配列を設定
       const finalMaterials = collectedMaterials.map(mat => {
         const m = mat.clone();
         if ('side' in m) m.side = THREE.DoubleSide;
