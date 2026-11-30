@@ -2,1087 +2,1753 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Three.js GLB Viewer - Turret & Barrel Control</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>GLB 履帯結合・グループ化 (姿勢・角度完全保持版)</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background-color: #18181b;
-      color: #f4f4f5;
-      overflow: hidden;
-      width: 100vw;
+      background: #121418;
+      color: #e4e7ec;
       height: 100vh;
-    }
-    #canvas-container {
-      width: 100%;
-      height: 100%;
-      position: relative;
-    }
-    /* コントロールパネル */
-    #ui-panel {
-      position: absolute;
-      top: 16px;
-      left: 16px;
-      width: 290px;
-      background: rgba(24, 24, 27, 0.85);
-      backdrop-filter: blur(8px);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 12px;
-      padding: 16px;
+      height: 100dvh;
       display: flex;
       flex-direction: column;
-      gap: 14px;
-      z-index: 10;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      overflow: hidden;
     }
-    h1 {
-      font-size: 15px;
-      font-weight: 600;
-      letter-spacing: 0.02em;
-    }
-    .file-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 100%;
-      padding: 10px 14px;
-      background: #3b82f6;
-      color: #fff;
-      font-size: 13px;
-      font-weight: 600;
-      border-radius: 8px;
-      cursor: pointer;
-      transition: background 0.2s;
-      text-align: center;
-    }
-    .file-btn:hover { background: #2563eb; }
-    #file-input { display: none; }
-
-    .control-group {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      border-top: 1px solid rgba(255, 255, 255, 0.1);
-      padding-top: 12px;
-      font-size: 13px;
-    }
-    .row {
+    header {
+      height: 50px;
+      background: #1a1d24;
+      border-bottom: 1px solid #2c313c;
       display: flex;
       align-items: center;
       justify-content: space-between;
+      padding: 0 14px;
+      gap: 10px;
+      flex-shrink: 0;
     }
-    button.secondary {
-      background: rgba(255, 255, 255, 0.1);
-      color: #f4f4f5;
-      border: none;
-      padding: 6px 10px;
-      border-radius: 6px;
-      font-size: 12px;
-      cursor: pointer;
-      transition: background 0.2s;
-    }
-    button.secondary:hover { background: rgba(255, 255, 255, 0.2); }
-
-    /* WASD コントロールグリッド */
-    .wasd-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-      margin-top: 4px;
-    }
-    .wasd-btn {
-      background: rgba(255, 255, 255, 0.08);
-      color: #e4e4e7;
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      border-radius: 6px;
-      padding: 6px 4px;
-      font-size: 11px;
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 2px;
-      transition: all 0.15s;
-    }
-    .wasd-btn strong {
-      font-size: 13px;
+    header h1 {
+      font-size: 13.5px;
+      font-weight: 600;
       color: #fff;
-    }
-    .wasd-btn span {
-      font-size: 10px;
-      color: #a1a1aa;
-    }
-    .wasd-btn:hover {
-      background: rgba(59, 130, 246, 0.25);
-      border-color: rgba(59, 130, 246, 0.5);
-    }
-    .wasd-btn.active {
-      background: #3b82f6;
-      border-color: #60a5fa;
-      color: #fff;
-    }
-    .wasd-btn.active span {
-      color: #eff6ff;
-    }
-
-    select, input[type="range"] {
-      background: #27272a;
-      color: #f4f4f5;
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      border-radius: 6px;
-      padding: 4px 6px;
-      font-size: 12px;
-    }
-    input[type="range"] { width: 120px; padding: 0; }
-    input[type="checkbox"] { accent-color: #3b82f6; cursor: pointer; }
-
-    #file-name {
-      font-size: 12px;
-      color: #a1a1aa;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    #path-status {
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    button, .file-label, .download-anchor {
+      background: #2b303b;
+      color: #e4e7ec;
+      border: 1px solid #3c4250;
+      padding: 6px 11px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      text-decoration: none;
+    }
+    button:active:not(:disabled), .file-label:active {
+      transform: scale(0.97);
+    }
+    button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    button.primary {
+      background: #2563eb;
+      border-color: #3b82f6;
+      color: #fff;
+      font-weight: 600;
+    }
+    button.success {
+      background: #059669;
+      border-color: #10b981;
+      color: #fff;
+      font-weight: 600;
+    }
+    button.mode-active {
+      background: #d97706;
+      border-color: #f59e0b;
+      color: #fff;
+      font-weight: 600;
+    }
+    button.gizmo-active {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #fff;
+      font-weight: 600;
+    }
+    input[type="file"] { display: none; }
+
+    .main-container {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    aside {
+      width: 375px;
+      background: #171a21;
+      border-right: 1px solid #2c313c;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overflow-x: hidden;
+    }
+    .panel-section {
+      display: flex;
+      flex-direction: column;
+      border-bottom: 1px solid #2c313c;
+    }
+    .panel-header {
+      padding: 7px 12px;
+      background: #1e222b;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #9ca3af;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #282d37;
+      flex-shrink: 0;
+    }
+    .badge {
+      background: #2563eb;
+      color: #fff;
+      padding: 1px 7px;
+      border-radius: 10px;
       font-size: 11px;
-      color: #60a5fa;
+    }
+    .badge.editing {
+      background: #d97706;
+      animation: pulse 1.5s infinite;
+    }
+    @keyframes pulse {
+      0% { opacity: 1; }
+      50% { opacity: 0.6; }
+      100% { opacity: 1; }
+    }
+    .list-container {
+      max-height: 140px;
+      min-height: 65px;
+      overflow-y: auto;
+      padding: 6px 8px;
+    }
+    .list-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 8px;
+      margin-bottom: 4px;
+      background: #222630;
+      border: 1px solid #2f3542;
+      border-radius: 5px;
+      font-size: 12px;
+      gap: 4px;
+    }
+    .list-item.selected {
+      background: rgba(37, 99, 235, 0.22);
+      border-color: #3b82f6;
+      color: #fff;
+    }
+    .item-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+    }
+    .remove-btn, .action-btn {
+      background: transparent;
+      border: none;
+      color: #9ca3af;
+      padding: 3px 6px;
+      font-size: 11px;
+      cursor: pointer;
+      border-radius: 4px;
+      flex-shrink: 0;
+    }
+    .action-btn {
+      background: #2b303b;
+      border: 1px solid #3c4250;
+      color: #cbd5e1;
+    }
+    .action-btn.editing-target {
+      background: #d97706;
+      border-color: #f59e0b;
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .controls-area {
+      padding: 8px 10px;
+      background: #1a1d24;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      border-bottom: 1px solid #2c313c;
+    }
+
+    .execute-box {
+      background: #13161c;
+      border: 1px solid #333a48;
+      border-radius: 6px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .action-section-label {
+      font-size: 10.5px;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    .group-btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .group-btn-row button {
+      justify-content: center;
+      font-size: 12.5px;
+      padding: 8px;
+    }
+
+    .pivot-box {
+      background: #121418;
+      border: 1px solid #2f3542;
+      border-radius: 6px;
+      padding: 7px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .pivot-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 600;
+      color: #e2e8f0;
+    }
+    .gizmo-btn-group, .quick-btn-group {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+    .gizmo-btn-group button, .quick-btn-group button {
+      justify-content: center;
+      padding: 5px 4px;
+      font-size: 11px;
+    }
+    .size-slider-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: #9ca3af;
+    }
+    .size-slider-row input[type="range"] {
+      flex: 1;
+    }
+    .pivot-coords {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+    .coord-field {
+      display: flex;
+      align-items: center;
+      background: #1a1d24;
+      border: 1px solid #3c4250;
+      border-radius: 4px;
+      padding: 3px 5px;
+      font-size: 11px;
+    }
+    .coord-field span {
+      color: #9ca3af;
+      margin-right: 4px;
+      font-weight: 600;
+    }
+    .coord-field input {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: #10b981;
+      font-size: 12px;
+      font-family: monospace;
+    }
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: #e2e8f0;
+      cursor: pointer;
+    }
+    .checkbox-row input[type="checkbox"] {
+      accent-color: #10b981;
+      width: 15px;
+      height: 15px;
+    }
+    .rot-info {
+      font-size: 10.5px;
+      color: #94a3b8;
+      font-family: monospace;
+      background: #1a1d24;
+      padding: 3px 6px;
+      border-radius: 4px;
+      border: 1px solid #282d37;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      background: #121418;
+      border: 1px solid #3c4250;
+      color: #fff;
+      padding: 6px 8px;
+      border-radius: 5px;
+      font-size: 13px;
+    }
+    .empty-msg {
+      color: #6b7280;
+      font-size: 11.5px;
+      text-align: center;
+      padding: 10px 8px;
       line-height: 1.4;
     }
 
-    /* ドラッグ＆ドロップオーバーレイ */
-    #drop-overlay {
+    .status-log-box {
+      padding: 6px 10px;
+      background: #0d0f12;
+      border-top: 1px solid #2c313c;
+      font-family: monospace;
+      font-size: 11px;
+      color: #94a3b8;
+      min-height: 36px;
+      max-height: 70px;
+      overflow-y: auto;
+      word-break: break-all;
+    }
+    .status-log-box.error {
+      color: #f87171;
+      background: rgba(153, 27, 27, 0.25);
+    }
+
+    .test-bar {
+      padding: 7px 10px;
+      background: #1e222b;
+      border-top: 1px solid #2c313c;
+      font-size: 11.5px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .test-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .test-row input[type="range"] {
+      flex: 1;
+    }
+
+    #viewport {
+      flex: 1;
+      position: relative;
+      background: radial-gradient(circle at center, #1e222d 0%, #101216 100%);
+      touch-action: none;
+    }
+    #viewport.picking-pivot {
+      cursor: crosshair;
+    }
+    .hud-hint {
       position: absolute;
-      inset: 0;
-      background: rgba(59, 130, 246, 0.2);
-      border: 3px dashed #3b82f6;
+      bottom: 12px;
+      left: 12px;
+      background: rgba(18, 20, 24, 0.85);
+      border: 1px solid #2c313c;
+      padding: 7px 10px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      color: #cbd5e1;
+      pointer-events: none;
+      line-height: 1.5;
+    }
+    .toast {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      background: #059669;
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+      opacity: 0;
+      transform: translateY(-8px);
+      transition: all 0.25s;
+      pointer-events: none;
+      z-index: 100;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .ipad-save-banner {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1e293b;
+      border: 2px solid #10b981;
+      padding: 10px 16px;
+      border-radius: 10px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.6);
       display: none;
       align-items: center;
-      justify-content: center;
-      font-size: 20px;
-      font-weight: 600;
-      z-index: 20;
-      pointer-events: none;
+      gap: 12px;
+      z-index: 200;
     }
-    #drop-overlay.active { display: flex; }
-
-    /* 初期案内 */
-    #empty-hint {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      text-align: center;
-      color: #71717a;
-      pointer-events: none;
-      font-size: 14px;
-      line-height: 1.6;
+    .ipad-save-banner a {
+      background: #10b981;
+      color: #fff;
+      font-weight: 700;
+      padding: 7px 14px;
+      border-radius: 6px;
+      text-decoration: none;
+      font-size: 13px;
     }
   </style>
 
-  <!-- Three.js Import Map -->
   <script type="importmap">
     {
       "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
       }
     }
   </script>
 </head>
 <body>
-  <div id="canvas-container"></div>
-
-  <div id="empty-hint">
-    左上のボタンからファイルを選択するか、<br>
-    ここに .glb / .gltf ファイルをドロップしてください
-  </div>
-
-  <div id="drop-overlay">GLB / glTF ファイルをドロップして読み込み</div>
-
-  <div id="ui-panel">
-    <h1>GLB 3D Viewer</h1>
-    <label class="file-btn" for="file-input">GLBファイルを選択</label>
-    <input type="file" id="file-input" accept=".glb,.gltf" />
-    <div id="file-name">未選択</div>
-
-    <div class="control-group" id="path-group" style="display: none;">
-      <div class="row">
-        <span>XYZ角度も同期</span>
-        <input type="checkbox" id="path-rot-toggle" checked />
-      </div>
-      <div class="row">
-        <span>最高速度</span>
-        <input type="range" id="path-speed-slider" min="0.1" max="15" step="0.1" value="3.0" />
-      </div>
-      <div class="row">
-        <span>慣性（滑らかさ）</span>
-        <input type="range" id="inertia-slider" min="1" max="10" step="0.5" value="4.0" />
-      </div>
-
-      <div style="font-size: 11px; color: #a1a1aa; margin-top: 2px;">
-        WASDで慣性つき移動 / Q,Eで砲塔旋回 / R,Fで砲身昇降 / 1:車長 2:射手
-      </div>
-      <div class="wasd-grid">
-        <div></div>
-        <button class="wasd-btn" id="btn-w" data-key="w">
-          <strong>W</strong>
-          <span>L/R: 1→2</span>
-        </button>
-        <div></div>
-        <button class="wasd-btn" id="btn-a" data-key="a">
-          <strong>A</strong>
-          <span>L:+X / R:-X</span>
-        </button>
-        <button class="wasd-btn" id="btn-s" data-key="s">
-          <strong>S</strong>
-          <span>L/R: 1→79</span>
-        </button>
-        <button class="wasd-btn" id="btn-d" data-key="d">
-          <strong>D</strong>
-          <span>L:-X / R:+X</span>
-        </button>
-      </div>
-
-      <div id="path-status">停止中 (慣性待機)</div>
+  <header>
+    <h1>GLB 履帯結合・グループ化 (角度・姿勢完全保持版)</h1>
+    <div class="toolbar">
+      <label class="file-label">
+        GLB読込
+        <input type="file" id="fileInput" accept=".glb,.gltf" />
+      </label>
+      <button id="clearSelectionBtn" disabled>解除</button>
+      <button id="exportBtn" class="success" disabled>GLB出力</button>
     </div>
+  </header>
 
-    <div class="control-group">
-      <div class="row">
-        <span>ワイヤーフレーム</span>
-        <input type="checkbox" id="wireframe-toggle" />
+  <div class="main-container">
+    <aside>
+      <div class="panel-section">
+        <div class="panel-header">
+          <span>選択中のメッシュ</span>
+          <span class="badge" id="selectedCount">0</span>
+        </div>
+        <div class="list-container" id="selectedList">
+          <div class="empty-msg">
+            GLBを読み込み、メッシュをタップして選択してください。
+          </div>
+        </div>
       </div>
-      <div class="row">
-        <span>自動回転</span>
-        <input type="checkbox" id="autorotate-toggle" />
-      </div>
-      <div class="row">
-        <span>グリッド表示</span>
-        <input type="checkbox" id="grid-toggle" checked />
-      </div>
-      <div class="row">
-        <span>照明の明るさ</span>
-        <input type="range" id="light-slider" min="0.2" max="4" step="0.1" value="1.5" />
-      </div>
-      <div class="row">
-        <span>背景色</span>
-        <select id="bg-select">
-          <option value="#18181b">ダーク</option>
-          <option value="#3f3f46">グレー</option>
-          <option value="#e4e4e7">ライト</option>
-          <option value="#ffffff">ホワイト</option>
-        </select>
-      </div>
-      <div class="row">
-        <span>カメラ</span>
-        <button class="secondary" id="reset-camera-btn">視点リセット</button>
-      </div>
-    </div>
 
-    <div class="control-group" id="anim-group" style="display: none;">
-      <div class="row">
-        <span>アニメーション</span>
-        <button class="secondary" id="anim-play-btn">一時停止</button>
+      <div class="controls-area">
+        <div class="execute-box">
+          <input type="text" id="groupNameInput" placeholder="名前入力 (新規ならL1, 編集時は保持)" />
+
+          <div class="action-section-label">🧩 1メッシュ結合（角度・姿勢保持 ＆ 上書き対応）</div>
+          <div class="group-btn-row">
+            <button id="combineMeshLBtn" class="primary" style="background:#7c3aed; border-color:#8b5cf6;" disabled>[L] 結合 / 上書き</button>
+            <button id="combineMeshRBtn" class="primary" style="background:#c026d3; border-color:#d946ef;" disabled>[R] 結合 / 上書き</button>
+          </div>
+
+          <div class="action-section-label">📁 グループ化（角度・姿勢保持 ＆ 上書き対応）</div>
+          <div class="group-btn-row">
+            <button id="mergeLBtn" class="primary" style="background:#2563eb;" disabled>[L] グループ化 / 上書き</button>
+            <button id="mergeRBtn" class="primary" style="background:#dc2626; border-color:#ef4444;" disabled>[R] グループ化 / 上書き</button>
+          </div>
+        </div>
+
+        <div class="pivot-box">
+          <div class="pivot-header">
+            <span>🎯 中心・軸の調整</span>
+            <span style="font-size:10px; color:#94a3b8;">3D矢印ドラッグ可</span>
+          </div>
+
+          <div class="gizmo-btn-group">
+            <button id="gizmoMoveBtn" class="gizmo-active" disabled>✥ 移動</button>
+            <button id="gizmoRotateBtn" disabled>↻ 回転</button>
+            <button id="gizmoHideBtn" disabled>👁 隠す</button>
+          </div>
+
+          <div class="quick-btn-group">
+            <button id="pickPivotBtn" disabled>📍 タップ配置</button>
+            <button id="autoCenterBtn" disabled>⊞ 選択中心</button>
+            <button id="resetRotAxisBtn" disabled>⟲ 傾き0°</button>
+          </div>
+
+          <div class="size-slider-row">
+            <span>軸サイズ</span>
+            <input type="range" id="axisScaleSlider" min="0.1" max="2.5" step="0.05" value="0.5" />
+            <span id="axisScaleVal" style="width:32px; text-align:right; font-family:monospace;">0.5x</span>
+          </div>
+
+          <div class="pivot-coords">
+            <div class="coord-field"><span>X</span><input type="number" id="pivotX" step="0.002" value="0" /></div>
+            <div class="coord-field"><span>Y</span><input type="number" id="pivotY" step="0.002" value="0" /></div>
+            <div class="coord-field"><span>Z</span><input type="number" id="pivotZ" step="0.002" value="0" /></div>
+          </div>
+
+          <div class="rot-info">
+            <span id="pivotRotDisplay">傾き: X:0.0° Y:0.0° Z:0.0°</span>
+          </div>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="preserveOrientationChk" checked />
+            <span>軸の傾き(回転姿勢)をローカル軸として保持</span>
+          </label>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="applyToMeshOriginChk" checked />
+            <span>各メッシュ自身の中心(原点)もこの座標に設定</span>
+          </label>
+
+          <div style="display:flex; gap:4px;">
+            <button id="applyMeshPivotOnlyBtn" style="flex:1; justify-content:center; padding:5px 6px; font-size:11px; background:#0f766e; border-color:#14b8a6; color:#fff;" disabled>
+              メッシュ中心のみ適用
+            </button>
+            <button id="testSelectedMeshBtn" style="padding:5px 8px; font-size:11px;" disabled>
+              単体軸テスト
+            </button>
+          </div>
+        </div>
       </div>
-      <select id="anim-select"></select>
+
+      <div class="panel-section" style="flex: 1; min-height: 100px;">
+        <div class="panel-header">
+          <span>作成済みグループ ／ 結合メッシュ</span>
+          <span class="badge" style="background:#059669;" id="groupCount">0</span>
+        </div>
+        <div class="list-container" id="groupList" style="max-height: none; flex: 1;">
+          <div class="empty-msg">グループ化・1メッシュ結合した結果がここに表示されます</div>
+        </div>
+
+        <div class="test-bar" id="testBar" style="display:none;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span>🔄 <strong id="testingTargetName">L1</strong> ローカル軸テスト</span>
+            <div style="display:flex; gap:4px; align-items:center;">
+              <select id="testAxisSelect" style="background:#121418; color:#fff; border:1px solid #3c4250; border-radius:4px; font-size:11px; padding:2px 4px;">
+                <option value="x">ローカルX軸</option>
+                <option value="y">ローカルY軸</option>
+                <option value="z">ローカルZ軸</option>
+              </select>
+              <button id="resetTestRotBtn" style="padding:2px 6px; font-size:11px;">0°に戻す</button>
+            </div>
+          </div>
+          <div class="test-row">
+            <input type="range" id="testRotSlider" min="-90" max="90" value="0" step="1" />
+            <span id="testRotVal" style="width:36px; text-align:right; font-family:monospace;">0°</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="status-log-box" id="statusLog">待機中: GLBファイルを読み込んでください</div>
+    </aside>
+
+    <div id="viewport">
+      <div class="ipad-save-banner" id="ipadSaveBanner">
+        <span style="font-size:12.5px; color:#fff;">GLBの準備完了:</span>
+        <a id="ipadDownloadLink" href="#" download="model_edited.glb">📥 タップして保存</a>
+        <button id="closeBannerBtn" style="padding:4px 8px; font-size:11px;">✕</button>
+      </div>
+
+      <div class="hud-hint">
+        <strong>操作:</strong> タップ: 選択 ｜ <strong>矢印ドラッグ: 中心・軸調整</strong> ｜ 空白ドラッグ: 視点回転
+      </div>
+      <div class="toast" id="toast"></div>
     </div>
   </div>
 
   <script type="module">
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { TransformControls } from 'three/addons/controls/TransformControls.js';
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-    import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
-    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+    import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 
-    // 基本セットアップ
-    const container = document.getElementById('canvas-container');
+    const viewport = document.getElementById('viewport');
+    const fileInput = document.getElementById('fileInput');
+    const selectedListEl = document.getElementById('selectedList');
+    const selectedCountEl = document.getElementById('selectedCount');
+    const groupListEl = document.getElementById('groupList');
+    const groupCountEl = document.getElementById('groupCount');
+    const groupNameInput = document.getElementById('groupNameInput');
+    const mergeLBtn = document.getElementById('mergeLBtn');
+    const mergeRBtn = document.getElementById('mergeRBtn');
+    const combineMeshLBtn = document.getElementById('combineMeshLBtn');
+    const combineMeshRBtn = document.getElementById('combineMeshRBtn');
+    const clearSelectionBtn = document.getElementById('clearSelectionBtn');
+    const exportBtn = document.getElementById('exportBtn');
+    const toastEl = document.getElementById('toast');
+    const statusLogEl = document.getElementById('statusLog');
+
+    const ipadSaveBanner = document.getElementById('ipadSaveBanner');
+    const ipadDownloadLink = document.getElementById('ipadDownloadLink');
+    const closeBannerBtn = document.getElementById('closeBannerBtn');
+
+    const gizmoMoveBtn = document.getElementById('gizmoMoveBtn');
+    const gizmoRotateBtn = document.getElementById('gizmoRotateBtn');
+    const gizmoHideBtn = document.getElementById('gizmoHideBtn');
+    const pickPivotBtn = document.getElementById('pickPivotBtn');
+    const autoCenterBtn = document.getElementById('autoCenterBtn');
+    const resetRotAxisBtn = document.getElementById('resetRotAxisBtn');
+    const axisScaleSlider = document.getElementById('axisScaleSlider');
+    const axisScaleVal = document.getElementById('axisScaleVal');
+
+    const pivotXInput = document.getElementById('pivotX');
+    const pivotYInput = document.getElementById('pivotY');
+    const pivotZInput = document.getElementById('pivotZ');
+    const pivotRotDisplay = document.getElementById('pivotRotDisplay');
+    const preserveOrientationChk = document.getElementById('preserveOrientationChk');
+    const applyToMeshOriginChk = document.getElementById('applyToMeshOriginChk');
+    const applyMeshPivotOnlyBtn = document.getElementById('applyMeshPivotOnlyBtn');
+    const testSelectedMeshBtn = document.getElementById('testSelectedMeshBtn');
+
+    const testBar = document.getElementById('testBar');
+    const testingTargetNameEl = document.getElementById('testingTargetName');
+    const testAxisSelect = document.getElementById('testAxisSelect');
+    const testRotSlider = document.getElementById('testRotSlider');
+    const testRotVal = document.getElementById('testRotVal');
+    const resetTestRotBtn = document.getElementById('resetTestRotBtn');
+
+    function logStatus(msg, isError = false) {
+      statusLogEl.textContent = msg;
+      statusLogEl.classList.toggle('error', isError);
+    }
+
+    closeBannerBtn.addEventListener('click', () => {
+      ipadSaveBanner.style.display = 'none';
+    });
+
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#18181b');
+    const camera = new THREE.PerspectiveCamera(45, viewport.clientWidth / viewport.clientHeight, 0.002, 1000);
+    camera.position.set(3, 2.5, 4);
 
-    const defaultCamera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.01, 1000);
-    defaultCamera.position.set(2, 2, 4);
-    let activeCamera = defaultCamera;
-
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(viewport.clientWidth, viewport.clientHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.0;
-    container.appendChild(renderer.domElement);
+    viewport.appendChild(renderer.domElement);
 
-    const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
 
-    const dirLight = new THREE.DirectionalLight(0xffffff, 1.5);
-    dirLight.position.set(5, 10, 7);
-    scene.add(dirLight);
+    scene.add(new THREE.AmbientLight(0xffffff, 1.2));
+    const dirLight1 = new THREE.DirectionalLight(0xffffff, 1.8);
+    dirLight1.position.set(5, 10, 7);
+    scene.add(dirLight1);
+    const dirLight2 = new THREE.DirectionalLight(0x93c5fd, 0.8);
+    dirLight2.position.set(-5, -3, -5);
+    scene.add(dirLight2);
 
-    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x444444, 0.6);
-    scene.add(hemiLight);
-
-    const gridHelper = new THREE.GridHelper(10, 20, 0x52525b, 0x27272a);
+    const gridHelper = new THREE.GridHelper(10, 20, 0x3b4252, 0x242933);
     scene.add(gridHelper);
 
-    const controls = new OrbitControls(defaultCamera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.05;
+    const pivotAnchor = new THREE.Group();
+    const pivotDot = new THREE.Mesh(
+      new THREE.SphereGeometry(0.008, 12, 12),
+      new THREE.MeshBasicMaterial({ color: 0x10b981, depthTest: false })
+    );
+    const pivotSmallAxes = new THREE.AxesHelper(0.06);
+    pivotSmallAxes.material.depthTest = false;
+    pivotAnchor.add(pivotDot);
+    pivotAnchor.add(pivotSmallAxes);
+    pivotAnchor.renderOrder = 999;
+    pivotAnchor.visible = false;
+    scene.add(pivotAnchor);
 
-    const dracoLoader = new DRACOLoader();
-    dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/');
-    const loader = new GLTFLoader();
-    loader.setDRACOLoader(dracoLoader);
+    const transformControls = new TransformControls(camera, renderer.domElement);
+    transformControls.setSpace('local');
+    transformControls.setSize(0.6);
+    transformControls.visible = false;
+    transformControls.enabled = false;
+    scene.add(transformControls);
 
-    let currentModel = null;
-    let mixer = null;
-    let animations = [];
-    let activeAction = null;
-    let isPlaying = true;
-    let defaultCameraPos = new THREE.Vector3(2, 2, 4);
-    let defaultTarget = new THREE.Vector3(0, 0, 0);
-    const clock = new THREE.Clock();
+    let isDraggingGizmo = false;
+    transformControls.addEventListener('dragging-changed', (event) => {
+      isDraggingGizmo = event.value;
+      controls.enabled = !event.value;
+    });
 
-    let pathGroups = {
-      L: { nodes: [], stepOffset: 0, segmentProgress: 0, direction: 1, currentSpeed: 0, targetDirection: 1, wheelDir: 1, linearDistanceMoved: 0 },
-      R: { nodes: [], stepOffset: 0, segmentProgress: 0, direction: 1, currentSpeed: 0, targetDirection: 1, wheelDir: 1, linearDistanceMoved: 0 }
-    };
-    let activeKey = null;
-    let isSyncRotation = true;
-    let pathSpeedMultiplier = 3.0;
-    let inertiaFactor = 4.0;
+    transformControls.addEventListener('change', () => {
+      if (!pivotAnchor.visible) return;
+      hasCustomPivotPos = true;
+      currentPivotWorldPos.copy(pivotAnchor.position);
+      currentPivotWorldQuat.copy(pivotAnchor.quaternion);
+      syncUIFromPivotAnchor();
+    });
 
-    let lDriveWheel = null;
-    let rDriveWheel = null;
-    let lAssociatedWheels = [];
-    let rAssociatedWheels = [];
+    let loadedRoot = null;
+    let loadedFileName = 'model.glb';
+    const selectableMeshes = [];
+    const selectedMeshes = new Set();
+    const groupedMeshes = new Set();
 
-    // 砲塔・砲身用変数（慣性速度追加）
-    let turretMesh = null;
-    let barrelMesh = null;
-    let turretCurrentVel = 0;
-    let barrelCurrentVel = 0;
-    let keysPressed = {};
+    const originalMaterials = new Map();
+    const highlightOverlays = new Map();
+    const groupedOverlays = new Map();
+    const createdItems = [];
 
-    // APC移動・旋回用変数
-    let apcMesh = null;
-    let trackSpanWidth = 1.0;
+    let editingTarget = null;
+    let lCounter = 1;
+    let rCounter = 1;
 
-    // ファイル内カメラ用変数（車長・射手）
-    let commanderCamera = null;
-    let gunnerCamera = null;
-    let commanderInitialQuat = null;
-    let gunnerInitialQuat = null;
-    let lookYaw = 0;
-    let lookPitch = 0;
-    let isPointerLooking = false;
-    let lastPointerX = 0;
-    let lastPointerY = 0;
+    let isPickingPivot = false;
+    let hasCustomPivotPos = false;
+    let gizmoMode = 'translate';
+    let baseModelScale = 1.0;
 
-    function mod(n, m) {
-      return ((n % m) + m) % m;
+    const currentPivotWorldPos = new THREE.Vector3();
+    const currentPivotWorldQuat = new THREE.Quaternion();
+
+    let activeTestTarget = null;
+    let activeTestInitialQuat = new THREE.Quaternion();
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => toastEl.classList.remove('show'), 2600);
     }
 
-    function getMeshRadius(mesh) {
-      if (!mesh) return 0.3;
-      const box = new THREE.Box3().setFromObject(mesh);
-      const size = box.getSize(new THREE.Vector3());
-      const radius = Math.max(size.y, size.z) * 0.5;
-      return radius > 0.001 ? radius : 0.3;
-    }
+    function setGizmoMode(mode) {
+      gizmoMode = mode;
+      gizmoMoveBtn.classList.toggle('gizmo-active', mode === 'translate');
+      gizmoRotateBtn.classList.toggle('gizmo-active', mode === 'rotate');
+      gizmoHideBtn.classList.toggle('gizmo-active', mode === 'none');
 
-    function switchCameraMode(mode) {
-      if (mode === 'commander' && commanderCamera) {
-        activeCamera = commanderCamera;
-        controls.enabled = false;
-        lookYaw = 0;
-        lookPitch = 0;
-        updateFirstPersonLook();
-      } else if (mode === 'gunner' && gunnerCamera) {
-        activeCamera = gunnerCamera;
-        controls.enabled = false;
-        lookYaw = 0;
-        lookPitch = 0;
-        updateFirstPersonLook();
+      if (!pivotAnchor.visible || mode === 'none') {
+        transformControls.detach();
+        transformControls.visible = false;
+        transformControls.enabled = false;
       } else {
-        activeCamera = defaultCamera;
-        controls.enabled = true;
-      }
-      updateCameraAspect();
-    }
-
-    function updateFirstPersonLook() {
-      if (activeCamera === commanderCamera && commanderCamera && commanderInitialQuat) {
-        const euler = new THREE.Euler(lookPitch, lookYaw, 0, 'YXZ');
-        const offsetQuat = new THREE.Quaternion().setFromEuler(euler);
-        commanderCamera.quaternion.copy(commanderInitialQuat).multiply(offsetQuat);
-      } else if (activeCamera === gunnerCamera && gunnerCamera && gunnerInitialQuat) {
-        const euler = new THREE.Euler(lookPitch, lookYaw, 0, 'YXZ');
-        const offsetQuat = new THREE.Quaternion().setFromEuler(euler);
-        gunnerCamera.quaternion.copy(gunnerInitialQuat).multiply(offsetQuat);
+        transformControls.setMode(mode);
+        transformControls.attach(pivotAnchor);
+        transformControls.visible = true;
+        transformControls.enabled = true;
       }
     }
 
-    function updateCameraAspect() {
-      if (activeCamera && activeCamera.isPerspectiveCamera) {
-        activeCamera.aspect = window.innerWidth / window.innerHeight;
-        activeCamera.updateProjectionMatrix();
+    gizmoMoveBtn.addEventListener('click', () => setGizmoMode('translate'));
+    gizmoRotateBtn.addEventListener('click', () => setGizmoMode('rotate'));
+    gizmoHideBtn.addEventListener('click', () => setGizmoMode('none'));
+
+    function updateAxisVisualScale() {
+      const userMult = parseFloat(axisScaleSlider.value);
+      axisScaleVal.textContent = `${userMult.toFixed(1)}x`;
+      const markerScale = Math.max(0.05, baseModelScale * userMult);
+      pivotAnchor.scale.setScalar(markerScale);
+      transformControls.setSize(Math.max(0.3, Math.min(1.3, userMult * 0.95)));
+    }
+    axisScaleSlider.addEventListener('input', updateAxisVisualScale);
+
+    function resetActiveTestRotation() {
+      if (activeTestTarget) {
+        activeTestTarget.quaternion.copy(activeTestInitialQuat);
+        activeTestTarget.updateMatrixWorld(true);
+        testRotSlider.value = 0;
+        testRotVal.textContent = '0°';
       }
     }
 
-    function clearCurrentModel() {
-      if (!currentModel) return;
-      scene.remove(currentModel);
-      currentModel.traverse((child) => {
-        if (child.isMesh) {
-          child.geometry.dispose();
-          if (Array.isArray(child.material)) {
-            child.material.forEach((m) => m.dispose());
-          } else if (child.material) {
-            child.material.dispose();
+    function startRotationTest(targetObj, label) {
+      resetActiveTestRotation();
+      activeTestTarget = targetObj;
+      activeTestInitialQuat.copy(targetObj.quaternion);
+      testingTargetNameEl.textContent = label;
+      testRotSlider.value = 0;
+      testRotVal.textContent = '0°';
+      testBar.style.display = 'flex';
+
+      const worldPos = new THREE.Vector3();
+      const worldQuat = new THREE.Quaternion();
+      targetObj.updateWorldMatrix(true, false);
+      targetObj.getWorldPosition(worldPos);
+      targetObj.getWorldQuaternion(worldQuat);
+      setPivotTransform(worldPos, worldQuat, true);
+    }
+
+    function syncUIFromPivotAnchor() {
+      pivotXInput.value = Number(pivotAnchor.position.x.toFixed(4));
+      pivotYInput.value = Number(pivotAnchor.position.y.toFixed(4));
+      pivotZInput.value = Number(pivotAnchor.position.z.toFixed(4));
+
+      const effectiveQuat = preserveOrientationChk.checked
+        ? pivotAnchor.quaternion
+        : new THREE.Quaternion();
+
+      const euler = new THREE.Euler().setFromQuaternion(effectiveQuat, 'XYZ');
+      const dx = THREE.MathUtils.radToDeg(euler.x).toFixed(1);
+      const dy = THREE.MathUtils.radToDeg(euler.y).toFixed(1);
+      const dz = THREE.MathUtils.radToDeg(euler.z).toFixed(1);
+      pivotRotDisplay.textContent = `傾き: X:${dx}° Y:${dy}° Z:${dz}°`;
+    }
+
+    function setPivotTransform(vec3Pos, quatRot = null, isManualPos = true) {
+      currentPivotWorldPos.copy(vec3Pos);
+      hasCustomPivotPos = isManualPos;
+
+      if (quatRot) {
+        currentPivotWorldQuat.copy(quatRot);
+      }
+
+      const effectiveQuat = preserveOrientationChk.checked
+        ? currentPivotWorldQuat
+        : new THREE.Quaternion();
+
+      pivotAnchor.position.copy(vec3Pos);
+      pivotAnchor.quaternion.copy(effectiveQuat);
+      pivotAnchor.visible = true;
+
+      syncUIFromPivotAnchor();
+      setGizmoMode(gizmoMode);
+    }
+
+    preserveOrientationChk.addEventListener('change', () => {
+      if (pivotAnchor.visible) {
+        setPivotTransform(currentPivotWorldPos, currentPivotWorldQuat, hasCustomPivotPos);
+      }
+    });
+
+    function updatePivotFromInputs() {
+      const x = parseFloat(pivotXInput.value) || 0;
+      const y = parseFloat(pivotYInput.value) || 0;
+      const z = parseFloat(pivotZInput.value) || 0;
+      setPivotTransform(new THREE.Vector3(x, y, z), currentPivotWorldQuat, true);
+    }
+    pivotXInput.addEventListener('input', updatePivotFromInputs);
+    pivotYInput.addEventListener('input', updatePivotFromInputs);
+    pivotZInput.addEventListener('input', updatePivotFromInputs);
+
+    function computeAutoCenterAndOrientation() {
+      if (selectedMeshes.size === 0) {
+        pivotAnchor.visible = false;
+        transformControls.detach();
+        transformControls.visible = false;
+        transformControls.enabled = false;
+        hasCustomPivotPos = false;
+        currentPivotWorldQuat.identity();
+        return;
+      }
+
+      const box = new THREE.Box3();
+      let firstMesh = null;
+      selectedMeshes.forEach(mesh => {
+        if (!firstMesh) firstMesh = mesh;
+        mesh.updateWorldMatrix(true, false);
+        box.expandByObject(mesh);
+      });
+
+      const refQuat = new THREE.Quaternion();
+      if (firstMesh) {
+        firstMesh.getWorldQuaternion(refQuat);
+      }
+
+      if (!box.isEmpty()) {
+        const center = box.getCenter(new THREE.Vector3());
+        setPivotTransform(center, refQuat, false);
+      }
+    }
+
+    pickPivotBtn.addEventListener('click', () => {
+      isPickingPivot = !isPickingPivot;
+      pickPivotBtn.classList.toggle('mode-active', isPickingPivot);
+      viewport.classList.toggle('picking-pivot', isPickingPivot);
+      if (isPickingPivot) {
+        showToast('モデル上の接合部をタップするとそこへ中心が移動します');
+      }
+    });
+
+    autoCenterBtn.addEventListener('click', () => {
+      isPickingPivot = false;
+      pickPivotBtn.classList.remove('mode-active');
+      viewport.classList.remove('picking-pivot');
+      computeAutoCenterAndOrientation();
+      showToast('選択メッシュの中心へ移動しました');
+    });
+
+    resetRotAxisBtn.addEventListener('click', () => {
+      currentPivotWorldQuat.identity();
+      setPivotTransform(currentPivotWorldPos, currentPivotWorldQuat, hasCustomPivotPos);
+      showToast('軸の傾きを水平（0°）にリセットしました');
+    });
+
+    function applyMatrixSafelyToGeometry(geometry, matrix) {
+      geometry.applyMatrix4(matrix);
+
+      if (matrix.determinant() < 0) {
+        const posAttr = geometry.attributes.position;
+        const normAttr = geometry.attributes.normal;
+        const uvAttr = geometry.attributes.uv;
+
+        for (let i = 0; i < posAttr.count; i += 3) {
+          const x1 = posAttr.getX(i + 1), y1 = posAttr.getY(i + 1), z1 = posAttr.getZ(i + 1);
+          const x2 = posAttr.getX(i + 2), y2 = posAttr.getY(i + 2), z2 = posAttr.getZ(i + 2);
+          posAttr.setXYZ(i + 1, x2, y2, z2);
+          posAttr.setXYZ(i + 2, x1, y1, z1);
+
+          if (normAttr) {
+            const nx1 = normAttr.getX(i + 1), ny1 = normAttr.getY(i + 1), nz1 = normAttr.getZ(i + 1);
+            const nx2 = normAttr.getX(i + 2), ny2 = normAttr.getY(i + 2), nz2 = normAttr.getZ(i + 2);
+            normAttr.setXYZ(i + 1, nx2, ny2, nz2);
+            normAttr.setXYZ(i + 2, nx1, ny1, nz1);
+          }
+
+          if (uvAttr) {
+            const u1 = uvAttr.getX(i + 1), v1 = uvAttr.getY(i + 1);
+            const u2 = uvAttr.getX(i + 2), v2 = uvAttr.getY(i + 2);
+            uvAttr.setXY(i + 1, u2, v2);
+            uvAttr.setXY(i + 2, u1, v1);
           }
         }
-      });
-      currentModel = null;
-      mixer = null;
-      animations = [];
-      activeAction = null;
-      pathGroups.L = { nodes: [], stepOffset: 0, segmentProgress: 0, direction: 1, currentSpeed: 0, targetDirection: 1, wheelDir: 1, linearDistanceMoved: 0 };
-      pathGroups.R = { nodes: [], stepOffset: 0, segmentProgress: 0, direction: 1, currentSpeed: 0, targetDirection: 1, wheelDir: 1, linearDistanceMoved: 0 };
-      lDriveWheel = null;
-      rDriveWheel = null;
-      lAssociatedWheels = [];
-      rAssociatedWheels = [];
-      turretMesh = null;
-      barrelMesh = null;
-      turretCurrentVel = 0;
-      barrelCurrentVel = 0;
-      apcMesh = null;
-      trackSpanWidth = 1.0;
-      commanderCamera = null;
-      gunnerCamera = null;
-      commanderInitialQuat = null;
-      gunnerInitialQuat = null;
-      lookYaw = 0;
-      lookPitch = 0;
-      activeCamera = defaultCamera;
-      controls.enabled = true;
-      activeKey = null;
-      keysPressed = {};
-      document.getElementById('anim-group').style.display = 'none';
-      document.getElementById('path-group').style.display = 'none';
+        posAttr.needsUpdate = true;
+        if (normAttr) normAttr.needsUpdate = true;
+        if (uvAttr) uvAttr.needsUpdate = true;
+      }
+      geometry.computeVertexNormals();
     }
 
-    function setupPaths(model, gltfCameras = []) {
-      model.updateMatrixWorld(true);
-      const foundMap = {};
+    function setMeshTransformOriginAndOrientation(mesh, targetWorldPos, targetWorldQuat) {
+      if (!mesh || !mesh.geometry) return;
 
-      const lNames = ['L転輪1', 'L転輪2', 'L転輪3', 'L転輪4', 'L転輪5', 'L転輪6', 'L補助転輪', 'L補助輪'];
-      const rNames = ['R転輪1', 'R転輪2', 'R転輪3', 'R転輪4', 'R転輪5', 'R転輪6', 'R補助転輪', 'R補助輪', 'R駆動輪2', 'R駆動輪3', 'R駆動輪4', 'R駆動輪5', 'R駆動輪6'];
+      mesh.updateWorldMatrix(true, false);
+      const oldWorldMatrix = mesh.matrixWorld.clone();
 
-      const findOrCreateCameraFromNode = (node) => {
-        if (node.isCamera) return node;
-        let foundCam = null;
-        node.traverse((c) => {
-          if (!foundCam && c.isCamera) foundCam = c;
-        });
-        if (foundCam) return foundCam;
+      const newWorldMatrix = new THREE.Matrix4().compose(
+        targetWorldPos,
+        targetWorldQuat,
+        new THREE.Vector3(1, 1, 1)
+      );
 
-        const cam = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.01, 1000);
-        node.add(cam);
-        return cam;
+      const geoTransformMatrix = new THREE.Matrix4()
+        .copy(newWorldMatrix)
+        .invert()
+        .multiply(oldWorldMatrix);
+
+      let geo = mesh.geometry.clone();
+      if (geo.index) {
+        geo = geo.toNonIndexed();
+      }
+      applyMatrixSafelyToGeometry(geo, geoTransformMatrix);
+      geo.computeBoundingBox();
+      geo.computeBoundingSphere();
+      mesh.geometry = geo;
+
+      if (mesh.parent) {
+        mesh.parent.updateWorldMatrix(true, false);
+        const parentWorldInv = mesh.parent.matrixWorld.clone().invert();
+        const newLocalMatrix = new THREE.Matrix4().multiplyMatrices(parentWorldInv, newWorldMatrix);
+        newLocalMatrix.decompose(mesh.position, mesh.quaternion, mesh.scale);
+      } else {
+        newWorldMatrix.decompose(mesh.position, mesh.quaternion, mesh.scale);
+      }
+      mesh.updateMatrixWorld(true);
+
+      rebuildOverlaysForMesh(mesh);
+    }
+
+    function rebuildOverlaysForMesh(mesh) {
+      const wasSelected = selectedMeshes.has(mesh);
+      const wasGrouped = groupedMeshes.has(mesh);
+
+      if (wasSelected) removeHighlight(mesh);
+      if (wasGrouped) removeGroupedRedHighlight(mesh);
+
+      if (wasGrouped) applyGroupedRedHighlight(mesh);
+      if (wasSelected) applyHighlight(mesh);
+    }
+
+    applyMeshPivotOnlyBtn.addEventListener('click', () => {
+      if (selectedMeshes.size === 0) return;
+      resetActiveTestRotation();
+
+      const targetPos = pivotAnchor.position.clone();
+      const targetQuat = preserveOrientationChk.checked
+        ? pivotAnchor.quaternion.clone()
+        : new THREE.Quaternion();
+
+      const meshes = Array.from(selectedMeshes);
+      meshes.forEach(mesh => {
+        setMeshTransformOriginAndOrientation(mesh, targetPos, targetQuat);
+      });
+
+      updateUI();
+      showToast(`${meshes.length} 個のメッシュに中心座標と軸姿勢を適用しました`);
+    });
+
+    testSelectedMeshBtn.addEventListener('click', () => {
+      if (selectedMeshes.size === 0) return;
+      const firstMesh = Array.from(selectedMeshes)[0];
+      startRotationTest(firstMesh, `メッシュ: ${firstMesh.name}`);
+      showToast(`「${firstMesh.name}」のローカル軸で回転テストします`);
+    });
+
+    function applyHighlight(mesh) {
+      if (highlightOverlays.has(mesh.uuid)) return;
+
+      if (!originalMaterials.has(mesh.uuid)) {
+        originalMaterials.set(mesh.uuid, mesh.material);
+      }
+
+      const cloneMat = (mat) => {
+        const m = mat.clone();
+        if ('emissive' in m) {
+          m.emissive = new THREE.Color(0x1d4ed8);
+          m.emissiveIntensity = 0.55;
+        } else if ('color' in m) {
+          m.color.lerp(new THREE.Color(0x3b82f6), 0.45);
+        }
+        return m;
       };
+      mesh.material = Array.isArray(mesh.material)
+        ? mesh.material.map(cloneMat)
+        : cloneMat(mesh.material);
 
-      model.traverse((child) => {
-        if (child.name === 'L駆動輪' && child.isMesh) {
-          lDriveWheel = { mesh: child, radius: getMeshRadius(child), initialRotX: child.rotation.x };
-        }
-        if (child.name === 'R駆動輪' && child.isMesh) {
-          rDriveWheel = { mesh: child, radius: getMeshRadius(child), initialRotX: child.rotation.x };
-        }
-
-        // APCメッシュ(グループ)の検出
-        if (child.name === 'APC') apcMesh = child;
-
-        // 砲塔・砲身の検出
-        if (child.name === '砲塔') turretMesh = child;
-        if (child.name === '砲身') barrelMesh = child;
-
-        // 車長・射手カメラの検出
-        if (child.name === '車長') {
-          commanderCamera = findOrCreateCameraFromNode(child);
-          commanderInitialQuat = commanderCamera.quaternion.clone();
-        }
-        if (child.name === '射手') {
-          gunnerCamera = findOrCreateCameraFromNode(child);
-          gunnerInitialQuat = gunnerCamera.quaternion.clone();
-        }
-
-        if (lNames.includes(child.name) && child.isMesh) {
-          lAssociatedWheels.push({ mesh: child, radius: getMeshRadius(child), initialRotX: child.rotation.x });
-        }
-        if (rNames.includes(child.name) && child.isMesh) {
-          rAssociatedWheels.push({ mesh: child, radius: getMeshRadius(child), initialRotX: child.rotation.x });
-        }
-
-        const match = child.name.match(/^([LR])([1-9][0-9]?)$/);
-        if (match) {
-          const prefix = match[1];
-          const num = parseInt(match[2], 10);
-          if (num >= 1 && num <= 79) {
-            foundMap[child.name] = child;
-          }
-        }
+      const wireGeo = new THREE.WireframeGeometry(mesh.geometry);
+      const wireMat = new THREE.LineBasicMaterial({
+        color: 0x38bdf8,
+        depthTest: true,
+        transparent: true,
+        opacity: 0.85
       });
+      const wireMesh = new THREE.LineSegments(wireGeo, wireMat);
+      mesh.add(wireMesh);
 
-      // gltf.cameras 配列側にも念のためチェック
-      if (Array.isArray(gltfCameras)) {
-        gltfCameras.forEach((cam) => {
-          if (!commanderCamera && (cam.name === '車長' || (cam.parent && cam.parent.name === '車長'))) {
-            commanderCamera = cam;
-            commanderInitialQuat = commanderCamera.quaternion.clone();
-          }
-          if (!gunnerCamera && (cam.name === '射手' || (cam.parent && cam.parent.name === '射手'))) {
-            gunnerCamera = cam;
-            gunnerInitialQuat = gunnerCamera.quaternion.clone();
-          }
-        });
+      const boxHelper = new THREE.BoxHelper(mesh, 0xfacc15);
+      scene.add(boxHelper);
+
+      highlightOverlays.set(mesh.uuid, { boxHelper, wireMesh });
+    }
+
+    function removeHighlight(mesh) {
+      const overlay = highlightOverlays.get(mesh.uuid);
+      if (overlay) {
+        mesh.remove(overlay.wireMesh);
+        overlay.wireMesh.geometry.dispose();
+        overlay.wireMesh.material.dispose();
+
+        scene.remove(overlay.boxHelper);
+        overlay.boxHelper.dispose();
+
+        highlightOverlays.delete(mesh.uuid);
       }
 
-      ['L', 'R'].forEach((prefix) => {
-        const nodes = [];
-        for (let i = 1; i <= 79; i++) {
-          const mesh = foundMap[`${prefix}${i}`];
-          if (mesh) {
-            nodes.push({
-              name: `${prefix}${i}`,
-              mesh,
-              initialLocalPos: mesh.position.clone(),
-              initialLocalQuat: mesh.quaternion.clone()
-            });
-          }
+      if (!groupedMeshes.has(mesh) && originalMaterials.has(mesh.uuid)) {
+        if (Array.isArray(mesh.material)) {
+          mesh.material.forEach(m => m.dispose());
+        } else {
+          mesh.material.dispose();
         }
-        pathGroups[prefix] = {
-          nodes,
-          stepOffset: 0,
-          segmentProgress: 0,
-          direction: 1,
-          currentSpeed: 0,
-          targetDirection: 1,
-          wheelDir: 1,
-          linearDistanceMoved: 0
-        };
-      });
+        mesh.material = originalMaterials.get(mesh.uuid);
+        originalMaterials.delete(mesh.uuid);
+      }
+    }
 
-      // 左右の履帯幅を算出（旋回角速度計算用）
-      if (pathGroups.L.nodes.length > 0 && pathGroups.R.nodes.length > 0) {
-        const dist = pathGroups.L.nodes[0].mesh.position.distanceTo(pathGroups.R.nodes[0].mesh.position);
-        if (dist > 0.01) trackSpanWidth = dist;
+    function applyGroupedRedHighlight(mesh) {
+      if (groupedOverlays.has(mesh.uuid)) return;
+
+      if (!originalMaterials.has(mesh.uuid)) {
+        originalMaterials.set(mesh.uuid, mesh.material);
       }
 
-      const lCount = pathGroups.L.nodes.length;
-      const rCount = pathGroups.R.nodes.length;
-      const pathGroupEl = document.getElementById('path-group');
+      const cloneMat = (mat) => {
+        const m = mat.clone();
+        if ('emissive' in m) {
+          m.emissive = new THREE.Color(0x991b1b);
+          m.emissiveIntensity = 0.45;
+        } else if ('color' in m) {
+          m.color.lerp(new THREE.Color(0xef4444), 0.4);
+        }
+        return m;
+      };
+      mesh.material = Array.isArray(mesh.material)
+        ? mesh.material.map(cloneMat)
+        : cloneMat(mesh.material);
 
-      if (lCount >= 2 || rCount >= 2) {
-        pathGroupEl.style.display = 'flex';
-        updatePathStatusText();
+      const wireGeo = new THREE.WireframeGeometry(mesh.geometry);
+      const wireMat = new THREE.LineBasicMaterial({
+        color: 0xf87171,
+        depthTest: true,
+        transparent: true,
+        opacity: 0.65
+      });
+      const wireMesh = new THREE.LineSegments(wireGeo, wireMat);
+      mesh.add(wireMesh);
+
+      groupedOverlays.set(mesh.uuid, { wireMesh });
+    }
+
+    function removeGroupedRedHighlight(mesh) {
+      const overlay = groupedOverlays.get(mesh.uuid);
+      if (overlay) {
+        mesh.remove(overlay.wireMesh);
+        overlay.wireMesh.geometry.dispose();
+        overlay.wireMesh.material.dispose();
+        groupedOverlays.delete(mesh.uuid);
+      }
+      if (!selectedMeshes.has(mesh) && originalMaterials.has(mesh.uuid)) {
+        if (Array.isArray(mesh.material)) {
+          mesh.material.forEach(m => m.dispose());
+        } else {
+          mesh.material.dispose();
+        }
+        mesh.material = originalMaterials.get(mesh.uuid);
+        originalMaterials.delete(mesh.uuid);
+      }
+    }
+
+    function toggleMeshSelection(mesh) {
+      if (!mesh) return;
+      if (selectedMeshes.has(mesh)) {
+        selectedMeshes.delete(mesh);
+        removeHighlight(mesh);
       } else {
-        pathGroupEl.style.display = 'none';
+        selectedMeshes.add(mesh);
+        applyHighlight(mesh);
       }
+      if (!hasCustomPivotPos) {
+        computeAutoCenterAndOrientation();
+      }
+      updateUI();
     }
 
-    function setKeyDirections(key) {
-      activeKey = key;
-      let lTargetDir = 1, rTargetDir = 1;
-      let lWheelDir = 1, rWheelDir = 1;
-
-      // Wで後退（方向: -1）、Sで前進（方向: 1）に反転修正
-      if (key === 'w') {
-        lTargetDir = -1; rTargetDir = -1;
-        lWheelDir = -1; rWheelDir = -1;
-      } else if (key === 's') {
-        lTargetDir = 1; rTargetDir = 1;
-        lWheelDir = 1; rWheelDir = 1;
-      } else if (key === 'a') {
-        lTargetDir = 1; rTargetDir = -1;
-        lWheelDir = -1; rWheelDir = 1;
-      } else if (key === 'd') {
-        lTargetDir = -1; rTargetDir = 1;
-        lWheelDir = 1; rWheelDir = -1;
-      }
-
-      pathGroups.L.targetDirection = lTargetDir;
-      pathGroups.R.targetDirection = rTargetDir;
-      pathGroups.L.wheelDir = lWheelDir;
-      pathGroups.R.wheelDir = rWheelDir;
-
-      document.querySelectorAll('.wasd-btn').forEach((btn) => {
-        btn.classList.toggle('active', btn.dataset.key === key);
-      });
-      updatePathStatusText();
+    function clearAllSelections() {
+      selectedMeshes.forEach(mesh => removeHighlight(mesh));
+      selectedMeshes.clear();
+      hasCustomPivotPos = false;
+      currentPivotWorldQuat.identity();
+      pivotAnchor.visible = false;
+      transformControls.detach();
+      transformControls.visible = false;
+      transformControls.enabled = false;
+      isPickingPivot = false;
+      pickPivotBtn.classList.remove('mode-active');
+      viewport.classList.remove('picking-pivot');
+      updateUI();
     }
 
-    function updatePathStatusText() {
-      if (!activeKey && pathGroups.L.currentSpeed < 0.01 && pathGroups.R.currentSpeed < 0.01) {
-        document.getElementById('path-status').textContent = '停止中 (慣性待機)';
-        return;
+    function updateUI() {
+      selectedCountEl.textContent = selectedMeshes.size;
+      const hasSel = selectedMeshes.size >= 1 && Boolean(loadedRoot);
+
+      mergeLBtn.disabled = !hasSel;
+      mergeRBtn.disabled = !hasSel;
+      combineMeshLBtn.disabled = !hasSel;
+      combineMeshRBtn.disabled = !hasSel;
+      gizmoMoveBtn.disabled = !hasSel;
+      gizmoRotateBtn.disabled = !hasSel;
+      gizmoHideBtn.disabled = !hasSel;
+      pickPivotBtn.disabled = !hasSel;
+      autoCenterBtn.disabled = !hasSel;
+      resetRotAxisBtn.disabled = !hasSel;
+      applyMeshPivotOnlyBtn.disabled = !hasSel;
+      testSelectedMeshBtn.disabled = !hasSel;
+      clearSelectionBtn.disabled = selectedMeshes.size === 0;
+
+      if (editingTarget) {
+        selectedCountEl.classList.add('editing');
+        groupNameInput.value = editingTarget.object.name;
+        groupNameInput.disabled = true;
+      } else {
+        selectedCountEl.classList.remove('editing');
+        groupNameInput.disabled = false;
       }
 
-      const lGroup = pathGroups.L;
-      const rGroup = pathGroups.R;
-      const parts = [];
+      if (selectedMeshes.size === 0) {
+        selectedListEl.innerHTML = `<div class="empty-msg">3Dモデル上のメッシュをタップすると<br>ここに名前が追加されます</div>`;
+      } else {
+        selectedListEl.innerHTML = '';
+        selectedMeshes.forEach(mesh => {
+          const item = document.createElement('div');
+          item.className = 'list-item selected';
 
-      if (lGroup.nodes.length >= 2) {
-        const len = lGroup.nodes.length;
-        const nextL = lGroup.nodes[mod(lGroup.stepOffset + lGroup.direction, len)].name;
-        parts.push(`L(${lGroup.direction === 1 ? '1→2' : '1→79'}): L1→${nextL}`);
-      }
-      if (rGroup.nodes.length >= 2) {
-        const len = rGroup.nodes.length;
-        const nextR = rGroup.nodes[mod(rGroup.stepOffset + rGroup.direction, len)].name;
-        parts.push(`R(${rGroup.direction === 1 ? '1→2' : '1→79'}): R1→${nextR}`);
-      }
-      document.getElementById('path-status').textContent = parts.join(' / ');
-    }
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'item-name';
+          nameSpan.textContent = mesh.name || `(無名メッシュ_${mesh.id})`;
 
-    const _tempPos = new THREE.Vector3();
-    const _tempQuat = new THREE.Quaternion();
+          const copyRotBtn = document.createElement('button');
+          copyRotBtn.className = 'action-btn';
+          copyRotBtn.textContent = '姿勢コピー';
+          copyRotBtn.onclick = (e) => {
+            e.stopPropagation();
+            mesh.updateWorldMatrix(true, false);
+            const q = new THREE.Quaternion();
+            mesh.getWorldQuaternion(q);
+            preserveOrientationChk.checked = true;
+            setPivotTransform(pivotAnchor.position, q, hasCustomPivotPos);
+            showToast(`「${mesh.name}」の傾きをコピーしました`);
+          };
 
-    function applyTransformFromSlot(item, slotA, slotB, t) {
-      const mesh = item.mesh;
+          const showOriginBtn = document.createElement('button');
+          showOriginBtn.className = 'action-btn';
+          showOriginBtn.textContent = '原点へ';
+          showOriginBtn.onclick = (e) => {
+            e.stopPropagation();
+            mesh.updateWorldMatrix(true, false);
+            const pos = new THREE.Vector3();
+            const q = new THREE.Quaternion();
+            mesh.getWorldPosition(pos);
+            mesh.getWorldQuaternion(q);
+            setPivotTransform(pos, q, true);
+            showToast(`「${mesh.name}」の原点へ移動しました`);
+          };
 
-      _tempPos.lerpVectors(slotA.initialLocalPos, slotB.initialLocalPos, t);
-      mesh.position.copy(_tempPos);
+          const removeBtn = document.createElement('button');
+          removeBtn.className = 'remove-btn';
+          removeBtn.textContent = '✕';
+          removeBtn.onclick = (e) => {
+            e.stopPropagation();
+            toggleMeshSelection(mesh);
+          };
 
-      if (isSyncRotation) {
-        _tempQuat.slerpQuaternions(slotA.initialLocalQuat, slotB.initialLocalQuat, t);
-        mesh.quaternion.copy(_tempQuat);
-      }
-    }
-
-    function updateGroupMovement(group, delta) {
-      const count = group.nodes.length;
-      group.linearDistanceMoved = 0;
-      if (count < 2) return;
-
-      const targetSpeed = activeKey ? pathSpeedMultiplier : 0;
-      group.currentSpeed += (targetSpeed - group.currentSpeed) * Math.min(1.0, inertiaFactor * delta);
-
-      if (group.currentSpeed < 0.001) {
-        group.currentSpeed = 0;
-        return;
-      }
-
-      if (activeKey && group.direction !== group.targetDirection) {
-        group.stepOffset = mod(group.stepOffset + group.direction, count);
-        group.segmentProgress = group.segmentProgress > 0 ? (1 - group.segmentProgress) : 0;
-        group.direction = group.targetDirection;
-      }
-
-      const dir = group.direction;
-      let remainingBudget = group.currentSpeed * delta * 0.1;
-      let totalLinearDistance = 0;
-
-      let safetyGuard = 0;
-      while (remainingBudget > 0 && safetyGuard < count) {
-        safetyGuard++;
-        const refFrom = group.nodes[mod(group.stepOffset, count)];
-        const refTo = group.nodes[mod(group.stepOffset + dir, count)];
-        const distance = refFrom.initialLocalPos.distanceTo(refTo.initialLocalPos);
-        const angleDiff = refFrom.initialLocalQuat.angleTo(refTo.initialLocalQuat);
-
-        const segmentLength = Math.max(distance, angleDiff * 0.5, 0.001);
-        const remainingInSegment = (1 - group.segmentProgress) * segmentLength;
-
-        if (remainingBudget >= remainingInSegment) {
-          const stepFraction = 1 - group.segmentProgress;
-          totalLinearDistance += distance * stepFraction;
-          remainingBudget -= remainingInSegment;
-          group.segmentProgress = 0;
-          group.stepOffset = mod(group.stepOffset + dir, count);
-        } else {
-          const stepFraction = remainingBudget / segmentLength;
-          totalLinearDistance += distance * stepFraction;
-          group.segmentProgress += stepFraction;
-          remainingBudget = 0;
-        }
-      }
-
-      group.linearDistanceMoved = totalLinearDistance;
-
-      const t = group.segmentProgress;
-      for (let i = 0; i < count; i++) {
-        const fromSlot = group.nodes[mod(i + group.stepOffset, count)];
-        const toSlot = group.nodes[mod(i + group.stepOffset + dir, count)];
-        applyTransformFromSlot(group.nodes[i], fromSlot, toSlot, t);
-      }
-    }
-
-    function updateDriveWheelsRotation() {
-      const lGroup = pathGroups.L;
-      const rGroup = pathGroups.R;
-
-      // 駆動輪、転輪1〜6、補助輪、補助転輪などの回転速度を実際の履帯移動速度・量と完全に同期させる（初期回転を保持しつつ加算）
-      if (lDriveWheel) {
-        const lRotDelta = (lGroup.linearDistanceMoved * lGroup.wheelDir) / lDriveWheel.radius;
-        lDriveWheel.mesh.rotation.x += lRotDelta;
-      }
-      for (const wheel of lAssociatedWheels) {
-        const wheelRotDelta = (lGroup.linearDistanceMoved * lGroup.wheelDir) / wheel.radius;
-        wheel.mesh.rotation.x += wheelRotDelta;
-      }
-
-      if (rDriveWheel) {
-        const rRotDelta = (rGroup.linearDistanceMoved * rGroup.wheelDir) / rDriveWheel.radius;
-        rDriveWheel.mesh.rotation.x += rRotDelta;
-      }
-      for (const wheel of rAssociatedWheels) {
-        const wheelRotDelta = (rGroup.linearDistanceMoved * rGroup.wheelDir) / wheel.radius;
-        wheel.mesh.rotation.x += wheelRotDelta;
-      }
-    }
-
-    // 履帯の移動速度に合わせてAPCの移動(+Z / -Z)および超信地旋回(+Y / -Y)を処理
-    function updateApcMovement() {
-      if (!apcMesh) return;
-
-      const lGroup = pathGroups.L;
-      const rGroup = pathGroups.R;
-
-      const lSignedDist = lGroup.linearDistanceMoved * lGroup.wheelDir;
-      const rSignedDist = rGroup.linearDistanceMoved * rGroup.wheelDir;
-
-      const forwardDelta = (lSignedDist + rSignedDist) * 0.5;
-      const turnDelta = (rSignedDist - lSignedDist) / trackSpanWidth;
-
-      if (activeKey === 'w' || activeKey === 's') {
-        if (Math.abs(forwardDelta) > 0.000001) {
-          apcMesh.translateZ(forwardDelta);
-        }
-      } else if (activeKey === 'a' || activeKey === 'd') {
-        if (Math.abs(turnDelta) > 0.000001) {
-          apcMesh.rotation.y += turnDelta * 0.5;
-        }
-      }
-    }
-
-    // 砲塔・砲身の回転・昇降処理（回転速度を半分 0.9 に調整）
-    function updateTurretAndBarrel(delta) {
-      const maxRotSpeed = 0.9;
-      const damping = Math.min(1.0, inertiaFactor * delta);
-
-      // 砲塔旋回 (Q: +Y, E: -Y)
-      if (turretMesh) {
-        let targetTurretVel = 0;
-        if (keysPressed['q']) targetTurretVel += maxRotSpeed;
-        if (keysPressed['e']) targetTurretVel -= maxRotSpeed;
-
-        turretCurrentVel += (targetTurretVel - turretCurrentVel) * damping;
-        if (Math.abs(turretCurrentVel) > 0.0001) {
-          turretMesh.rotation.y += turretCurrentVel * delta;
-        } else {
-          turretCurrentVel = 0;
-        }
-      }
-
-      // 砲身昇降 (R: -Y方向 / 俯仰角, F: +Y方向)
-      if (barrelMesh) {
-        let targetBarrelVel = 0;
-        if (keysPressed['r']) targetBarrelVel -= maxRotSpeed;
-        if (keysPressed['f']) targetBarrelVel += maxRotSpeed;
-
-        barrelCurrentVel += (targetBarrelVel - barrelCurrentVel) * damping;
-        if (Math.abs(barrelCurrentVel) > 0.0001) {
-          barrelMesh.rotation.x += barrelCurrentVel * delta;
-
-          // 角度制限: Y-60~10°
-          const minRad = THREE.MathUtils.degToRad(-60);
-          const maxRad = THREE.MathUtils.degToRad(10);
-          if (barrelMesh.rotation.x < minRad) {
-            barrelMesh.rotation.x = minRad;
-            barrelCurrentVel = 0;
-          } else if (barrelMesh.rotation.x > maxRad) {
-            barrelMesh.rotation.x = maxRad;
-            barrelCurrentVel = 0;
-          }
-        } else {
-          barrelCurrentVel = 0;
-        }
-      }
-    }
-
-    function updateAllPathsMovement(delta) {
-      updateGroupMovement(pathGroups.L, delta);
-      updateGroupMovement(pathGroups.R, delta);
-      updateDriveWheelsRotation();
-      updateApcMovement();
-      updateTurretAndBarrel(delta);
-
-      if (Math.random() < 0.1) updatePathStatusText();
-    }
-
-    function fitModelToView(model) {
-      const box = new THREE.Box3().setFromObject(model);
-      const size = box.getSize(new THREE.Vector3());
-      const center = box.getCenter(new THREE.Vector3());
-
-      model.position.x += (model.position.x - center.x);
-      model.position.y += (model.position.y - box.min.y);
-      model.position.z += (model.position.z - center.z);
-
-      const newBox = new THREE.Box3().setFromObject(model);
-      const newCenter = newBox.getCenter(new THREE.Vector3());
-      const maxDim = Math.max(size.x, size.y, size.z) || 1;
-      const fov = defaultCamera.fov * (Math.PI / 180);
-      const distance = Math.abs(maxDim / (2 * Math.tan(fov / 2))) * 1.6;
-
-      defaultTarget.copy(newCenter);
-      defaultCameraPos.set(
-        newCenter.x + distance * 0.7,
-        newCenter.y + distance * 0.5,
-        newCenter.z + distance * 0.9
-      );
-
-      defaultCamera.near = maxDim / 100;
-      defaultCamera.far = maxDim * 100;
-      defaultCamera.updateProjectionMatrix();
-
-      resetCamera();
-    }
-
-    function resetCamera() {
-      switchCameraMode('default');
-      defaultCamera.position.copy(defaultCameraPos);
-      controls.target.copy(defaultTarget);
-      controls.update();
-    }
-
-    function loadGLBFile(file) {
-      if (!file) return;
-      const url = URL.createObjectURL(file);
-      document.getElementById('file-name').textContent = file.name;
-      document.getElementById('empty-hint').style.display = 'none';
-
-      loader.load(
-        url,
-        (gltf) => {
-          clearCurrentModel();
-          currentModel = gltf.scene;
-          scene.add(currentModel);
-          fitModelToView(currentModel);
-          setupPaths(currentModel, gltf.cameras);
-          applyWireframe(document.getElementById('wireframe-toggle').checked);
-
-          if (gltf.animations && gltf.animations.length > 0) {
-            animations = gltf.animations;
-            mixer = new THREE.AnimationMixer(currentModel);
-            const animSelect = document.getElementById('anim-select');
-            animSelect.innerHTML = '';
-            animations.forEach((clip, index) => {
-              const option = document.createElement('option');
-              option.value = index;
-              option.textContent = clip.name || `Animation ${index + 1}`;
-              animSelect.appendChild(option);
-            });
-            document.getElementById('anim-group').style.display = 'flex';
-            playAnimation(0);
-          }
-          URL.revokeObjectURL(url);
-        },
-        undefined,
-        (error) => {
-          console.error('GLB読み込みエラー:', error);
-          alert('ファイルの読み込みに失敗しました。有効な .glb / .gltf ファイルか確認してください。');
-          URL.revokeObjectURL(url);
-        }
-      );
-    }
-
-    function playAnimation(index) {
-      if (!mixer || !animations[index]) return;
-      if (activeAction) activeAction.stop();
-      activeAction = mixer.clipAction(animations[index]);
-      activeAction.play();
-      isPlaying = true;
-      document.getElementById('anim-play-btn').textContent = '一時停止';
-    }
-
-    function applyWireframe(enabled) {
-      if (!currentModel) return;
-      currentModel.traverse((child) => {
-        if (child.isMesh && child.material) {
-          const materials = Array.isArray(child.material) ? child.material : [child.material];
-          materials.forEach((mat) => { mat.wireframe = enabled; });
-        }
-      });
-    }
-
-    // 車長・射手視点での首振り操作（マウス＆タッチ指操作対応）
-    const domElem = renderer.domElement;
-    domElem.addEventListener('pointerdown', (e) => {
-      if (activeCamera === commanderCamera || activeCamera === gunnerCamera) {
-        isPointerLooking = true;
-        lastPointerX = e.clientX;
-        lastPointerY = e.clientY;
-      }
-    });
-
-    window.addEventListener('pointermove', (e) => {
-      if (!isPointerLooking) return;
-      if (activeCamera !== commanderCamera && activeCamera !== gunnerCamera) {
-        isPointerLooking = false;
-        return;
-      }
-      const dx = e.clientX - lastPointerX;
-      const dy = e.clientY - lastPointerY;
-      lastPointerX = e.clientX;
-      lastPointerY = e.clientY;
-
-      const sensitivity = 0.004;
-      lookYaw -= dx * sensitivity;
-      lookPitch -= dy * sensitivity;
-      const maxPitch = THREE.MathUtils.degToRad(85);
-      lookPitch = Math.max(-maxPitch, Math.min(maxPitch, lookPitch));
-
-      updateFirstPersonLook();
-    });
-
-    window.addEventListener('pointerup', () => {
-      isPointerLooking = false;
-    });
-
-    window.addEventListener('pointercancel', () => {
-      isPointerLooking = false;
-    });
-
-    document.getElementById('file-input').addEventListener('change', (e) => {
-      loadGLBFile(e.target.files[0]);
-    });
-
-    document.getElementById('path-rot-toggle').addEventListener('change', (e) => {
-      isSyncRotation = e.target.checked;
-      if (!isSyncRotation) {
-        ['L', 'R'].forEach((prefix) => {
-          pathGroups[prefix].nodes.forEach((item) => {
-            item.mesh.quaternion.copy(item.initialLocalQuat);
-          });
+          item.appendChild(nameSpan);
+          item.appendChild(copyRotBtn);
+          item.appendChild(showOriginBtn);
+          item.appendChild(removeBtn);
+          selectedListEl.appendChild(item);
         });
       }
-    });
 
-    document.getElementById('path-speed-slider').addEventListener('input', (e) => {
-      pathSpeedMultiplier = parseFloat(e.target.value);
-    });
+      groupCountEl.textContent = createdItems.length;
+      if (createdItems.length === 0) {
+        groupListEl.innerHTML = `<div class="empty-msg">グループ化・1メッシュ結合した結果がここに表示されます</div>`;
+      } else {
+        groupListEl.innerHTML = '';
+        createdItems.forEach(entry => {
+          const obj = entry.object;
+          const item = document.createElement('div');
+          item.className = 'list-item';
+          if (editingTarget && editingTarget.object === obj) {
+            item.style.borderColor = '#d97706';
+            item.style.background = 'rgba(217, 119, 6, 0.15)';
+          }
 
-    document.getElementById('inertia-slider').addEventListener('input', (e) => {
-      inertiaFactor = parseFloat(e.target.value);
-    });
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'item-name';
+          if (entry.type === 'group') {
+            const meshCount = obj.children.filter(c => c.isMesh).length;
+            nameSpan.textContent = `📁 ${obj.name} (${meshCount}個)`;
+          } else {
+            nameSpan.textContent = `🧩 ${obj.name} (1メッシュ化)`;
+          }
 
-    window.addEventListener('keydown', (e) => {
-      if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
-      const key = e.key.toLowerCase();
-      if (key === '1') {
-        switchCameraMode('commander');
-        return;
-      }
-      if (key === '2') {
-        switchCameraMode('gunner');
-        return;
-      }
-      if (['w', 'a', 's', 'd'].includes(key)) {
-        setKeyDirections(key);
-      }
-      if (['q', 'e', 'r', 'f'].includes(key)) {
-        keysPressed[key] = true;
-      }
-    });
+          const testBtn = document.createElement('button');
+          testBtn.className = 'action-btn';
+          testBtn.textContent = '軸テスト';
+          testBtn.onclick = (e) => {
+            e.stopPropagation();
+            const label = entry.type === 'group' ? `グループ: ${obj.name}` : `結合メッシュ: ${obj.name}`;
+            startRotationTest(obj, label);
+          };
 
-    window.addEventListener('keyup', (e) => {
-      const key = e.key.toLowerCase();
-      if (key === activeKey) {
-        activeKey = null;
-        document.querySelectorAll('.wasd-btn').forEach((btn) => btn.classList.remove('active'));
-      }
-      if (['q', 'e', 'r', 'f'].includes(key)) {
-        keysPressed[key] = false;
-      }
-    });
+          const reselectBtn = document.createElement('button');
+          reselectBtn.className = 'action-btn' + (editingTarget && editingTarget.object === obj ? ' editing-target' : '');
+          reselectBtn.textContent = (editingTarget && editingTarget.object === obj) ? '編集中' : '再選択';
+          reselectBtn.onclick = (e) => {
+            e.stopPropagation();
+            clearAllSelections();
 
-    document.querySelectorAll('.wasd-btn').forEach((btn) => {
-      const key = btn.dataset.key;
-      btn.addEventListener('mousedown', () => setKeyDirections(key));
-      btn.addEventListener('mouseup', () => {
-        if (activeKey === key) {
-          activeKey = null;
-          btn.classList.remove('active');
+            editingTarget = entry;
+
+            if (entry.type === 'group') {
+              obj.traverse(child => {
+                if (child.isMesh) {
+                  selectedMeshes.add(child);
+                  applyHighlight(child);
+                }
+              });
+            } else if (obj.isMesh) {
+              selectedMeshes.add(obj);
+              applyHighlight(obj);
+            }
+
+            obj.updateWorldMatrix(true, false);
+            const worldPos = new THREE.Vector3();
+            const worldQuat = new THREE.Quaternion();
+            obj.getWorldPosition(worldPos);
+            obj.getWorldQuaternion(worldQuat);
+            // 再選択時も元のオブジェクトの「回転姿勢（角度）」をピボットに完全に引き継ぐ
+            setPivotTransform(worldPos, worldQuat, true);
+
+            updateUI();
+            showToast(`「${obj.name}」に追加パーツを選択して結合ボタンを押すと上書きされます`);
+          };
+
+          item.appendChild(nameSpan);
+          item.appendChild(testBtn);
+          item.appendChild(reselectBtn);
+          groupListEl.appendChild(item);
+        });
+      }
+    }
+
+    function applyTestRotation() {
+      if (!activeTestTarget) return;
+      const deg = parseFloat(testRotSlider.value);
+      testRotVal.textContent = `${deg}°`;
+
+      const axisName = testAxisSelect.value;
+      const localAxis = new THREE.Vector3(
+        axisName === 'x' ? 1 : 0,
+        axisName === 'y' ? 1 : 0,
+        axisName === 'z' ? 1 : 0
+      );
+      const deltaQuat = new THREE.Quaternion().setFromAxisAngle(localAxis, THREE.MathUtils.degToRad(deg));
+      activeTestTarget.quaternion.copy(activeTestInitialQuat).multiply(deltaQuat);
+      activeTestTarget.updateMatrixWorld(true);
+    }
+
+    testRotSlider.addEventListener('input', applyTestRotation);
+    testAxisSelect.addEventListener('change', applyTestRotation);
+    resetTestRotBtn.addEventListener('click', resetActiveTestRotation);
+
+    function getNextName(prefix) {
+      let name = groupNameInput.value.trim();
+      if (!name) {
+        if (prefix === 'L') {
+          name = `L${lCounter}`;
+          lCounter++;
+        } else {
+          name = `R${rCounter}`;
+          rCounter++;
         }
+      }
+      return name;
+    }
+
+    // ① グループ化 / 上書き追加（角度・姿勢完全保持）
+    function executeGroupMerge(prefix) {
+      if (selectedMeshes.size === 0 || !loadedRoot) return;
+
+      resetActiveTestRotation();
+
+      // ピボットに設定されている回転クォータニオン（傾き・角度）をそのまま保持
+      const pivotWorldPos = pivotAnchor.position.clone();
+      const pivotWorldQuat = pivotAnchor.quaternion.clone();
+
+      const applyToMeshes = applyToMeshOriginChk.checked;
+      const meshesToGroup = Array.from(selectedMeshes);
+
+      clearAllSelections();
+
+      let targetGroup = null;
+      let groupName = '';
+
+      if (editingTarget && editingTarget.type === 'group') {
+        targetGroup = editingTarget.object;
+        groupName = targetGroup.name;
+      } else {
+        groupName = getNextName(prefix);
+        targetGroup = new THREE.Group();
+        targetGroup.name = groupName;
+        loadedRoot.add(targetGroup);
+        loadedRoot.updateMatrixWorld(true);
+
+        const targetGroupWorldMat = new THREE.Matrix4().compose(
+          pivotWorldPos,
+          pivotWorldQuat,
+          new THREE.Vector3(1, 1, 1)
+        );
+        const rootInvMat = loadedRoot.matrixWorld.clone().invert();
+        const localGroupMat = new THREE.Matrix4().multiplyMatrices(rootInvMat, targetGroupWorldMat);
+        localGroupMat.decompose(targetGroup.position, targetGroup.quaternion, targetGroup.scale);
+        targetGroup.updateMatrixWorld(true);
+
+        createdItems.push({ type: 'group', object: targetGroup });
+      }
+
+      meshesToGroup.forEach(mesh => {
+        if (applyToMeshes) {
+          setMeshTransformOriginAndOrientation(mesh, pivotWorldPos, pivotWorldQuat);
+        }
+        mesh.updateWorldMatrix(true, false);
+        targetGroup.attach(mesh);
+
+        groupedMeshes.add(mesh);
+        applyGroupedRedHighlight(mesh);
+      });
+
+      editingTarget = null;
+      groupNameInput.value = '';
+      updateUI();
+      logStatus(`グループ「${groupName}」を更新/作成完了 (${targetGroup.children.filter(c=>c.isMesh).length}個)`);
+      showToast(`グループ「${groupName}」を更新しました`);
+    }
+
+    // ② 1メッシュ結合 / 上書きアップデート（角度・姿勢・回転を完全に保持）
+    function executeCombineIntoSingleMesh(prefix) {
+      if (selectedMeshes.size === 0 || !loadedRoot) return;
+
+      resetActiveTestRotation();
+
+      const meshesToCombine = Array.from(selectedMeshes);
+      
+      // ユーザーが指定・調整した回転姿勢（クォータニオン）と位置を完全に取得
+      const pivotWorldPos = pivotAnchor.position.clone();
+      const pivotWorldQuat = pivotAnchor.quaternion.clone();
+
+      clearAllSelections();
+      meshesToCombine.forEach(m => {
+        if (groupedMeshes.has(m)) {
+          removeGroupedRedHighlight(m);
+          groupedMeshes.delete(m);
+        }
+        if (originalMaterials.has(m.uuid)) {
+          m.material = originalMaterials.get(m.uuid);
+          originalMaterials.delete(m.uuid);
+        }
+      });
+
+      let targetWorldMat;
+      let targetMeshName = '';
+
+      if (editingTarget && editingTarget.type === 'mergedMesh') {
+        const existingMesh = editingTarget.object;
+        targetMeshName = existingMesh.name;
+
+        existingMesh.updateWorldMatrix(true, false);
+        targetWorldMat = existingMesh.matrixWorld.clone();
+
+        if (existingMesh.geometry) {
+          let origGeo = existingMesh.geometry.clone();
+          if (origGeo.index) origGeo = origGeo.toNonIndexed();
+          origGeo.applyMatrix4(existingMesh.matrixWorld);
+          
+          const tempMesh = new THREE.Mesh(origGeo, existingMesh.material);
+          meshesToCombine.unshift(tempMesh);
+        }
+
+        if (existingMesh.parent) existingMesh.parent.remove(existingMesh);
+        const idx = selectableMeshes.indexOf(existingMesh);
+        if (idx !== -1) selectableMeshes.splice(idx, 1);
+        const itemIdx = createdItems.findIndex(item => item.object === existingMesh);
+        if (itemIdx !== -1) createdItems.splice(itemIdx, 1);
+        if (existingMesh.geometry) existingMesh.geometry.dispose();
+      } else {
+        targetMeshName = getNextName(prefix);
+        // 新規結合時も、選択されたピボットの「位置」と「回転姿勢（角度）」を完全に行列に合成する
+        targetWorldMat = new THREE.Matrix4().compose(
+          pivotWorldPos,
+          pivotWorldQuat,
+          new THREE.Vector3(1, 1, 1)
+        );
+      }
+
+      const targetWorldInv = targetWorldMat.clone().invert();
+      const normalizedGeos = [];
+      let baseSourceMaterial = null;
+
+      meshesToCombine.forEach(mesh => {
+        if (!mesh.geometry || !mesh.geometry.attributes.position) return;
+
+        if (!baseSourceMaterial) {
+          baseSourceMaterial = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+        }
+
+        mesh.updateWorldMatrix(true, false);
+        const toNewLocalMat = new THREE.Matrix4().multiplyMatrices(targetWorldInv, mesh.matrixWorld);
+
+        let geo = mesh.geometry.clone();
+        if (geo.index) {
+          geo = geo.toNonIndexed();
+        }
+
+        applyMatrixSafelyToGeometry(geo, toNewLocalMat);
+
+        const posCount = geo.attributes.position.count;
+        if (!geo.attributes.uv) {
+          const dummyUv = new Float32Array(posCount * 2);
+          geo.setAttribute('uv', new THREE.BufferAttribute(dummyUv, 2));
+        }
+
+        const allowedAttrs = ['position', 'normal', 'uv'];
+        for (const attrName of Object.keys(geo.attributes)) {
+          if (!allowedAttrs.includes(attrName)) {
+            geo.deleteAttribute(attrName);
+          }
+        }
+        geo.clearGroups();
+
+        normalizedGeos.push(geo);
+      });
+
+      if (normalizedGeos.length === 0) {
+        logStatus('結合できる有効なジオメトリがありませんでした', true);
+        return;
+      }
+
+      const mergedGeometry = BufferGeometryUtils.mergeGeometries(normalizedGeos, false);
+      normalizedGeos.forEach(g => g.dispose());
+
+      if (!mergedGeometry) {
+        logStatus('ジオメトリの結合処理に失敗しました', true);
+        return;
+      }
+
+      mergedGeometry.computeBoundingBox();
+      mergedGeometry.computeBoundingSphere();
+
+      const cleanMaterial = new THREE.MeshStandardMaterial({
+        name: `${prefix}_CombinedMat`,
+        color: (baseSourceMaterial && baseSourceMaterial.color) ? baseSourceMaterial.color.clone() : new THREE.Color(0x888888),
+        map: (baseSourceMaterial && baseSourceMaterial.map) ? baseSourceMaterial.map : null,
+        roughness: (baseSourceMaterial && typeof baseSourceMaterial.roughness === 'number') ? baseSourceMaterial.roughness : 0.6,
+        metalness: (baseSourceMaterial && typeof baseSourceMaterial.metalness === 'number') ? baseSourceMaterial.metalness : 0.2,
+        side: THREE.DoubleSide
+      });
+
+      const mergedMesh = new THREE.Mesh(mergedGeometry, cleanMaterial);
+      mergedMesh.name = targetMeshName;
+
+      loadedRoot.add(mergedMesh);
+      loadedRoot.updateMatrixWorld(true);
+      const rootInvMat = loadedRoot.matrixWorld.clone().invert();
+      const localMat = new THREE.Matrix4().multiplyMatrices(rootInvMat, targetWorldMat);
+      localMat.decompose(mergedMesh.position, mergedMesh.quaternion, mergedMesh.scale);
+      mergedMesh.updateMatrixWorld(true);
+
+      meshesToCombine.forEach(oldMesh => {
+        if (oldMesh.parent) {
+          oldMesh.parent.remove(oldMesh);
+        }
+        const idx = selectableMeshes.indexOf(oldMesh);
+        if (idx !== -1) {
+          selectableMeshes.splice(idx, 1);
+        }
+      });
+
+      selectableMeshes.push(mergedMesh);
+      groupedMeshes.add(mergedMesh);
+      applyGroupedRedHighlight(mergedMesh);
+
+      const newEntry = { type: 'mergedMesh', object: mergedMesh };
+      createdItems.push(newEntry);
+      
+      editingTarget = null;
+      groupNameInput.value = '';
+      updateUI();
+      logStatus(`「${targetMeshName}」として角度・姿勢を保持したまま上書き結合完了`);
+      showToast(`「${targetMeshName}」に上書き結合しました`);
+    }
+
+    mergeLBtn.addEventListener('click', () => executeGroupMerge('L'));
+    mergeRBtn.addEventListener('click', () => executeGroupMerge('R'));
+    combineMeshLBtn.addEventListener('click', () => executeCombineIntoSingleMesh('L'));
+    combineMeshRBtn.addEventListener('click', () => executeCombineIntoSingleMesh('R'));
+    clearSelectionBtn.addEventListener('click', () => {
+      editingTarget = null;
+      clearAllSelections();
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      loadedFileName = file.name.replace(/\.(glb|gltf)$/i, '');
+      logStatus(`「${file.name}」を読み込み中...`);
+      const url = URL.createObjectURL(file);
+      const loader = new GLTFLoader();
+
+      loader.load(url, (gltf) => {
+        clearAllSelections();
+        if (loadedRoot) {
+          scene.remove(loadedRoot);
+        }
+        selectableMeshes.length = 0;
+        groupedMeshes.clear();
+        createdItems.length = 0;
+        originalMaterials.clear();
+        highlightOverlays.clear();
+        groupedOverlays.clear();
+        editingTarget = null;
+        lCounter = 1;
+        rCounter = 1;
+        activeTestTarget = null;
+        testBar.style.display = 'none';
+        ipadSaveBanner.style.display = 'none';
+
+        loadedRoot = gltf.scene;
+        scene.add(loadedRoot);
+        loadedRoot.updateMatrixWorld(true);
+
+        loadedRoot.traverse((obj) => {
+          if (obj.isMesh) {
+            if (!obj.name) obj.name = `Mesh_${obj.id}`;
+            selectableMeshes.push(obj);
+          }
+        });
+
+        const box = new THREE.Box3().setFromObject(loadedRoot);
+        if (!box.isEmpty()) {
+          const center = box.getCenter(new THREE.Vector3());
+          const size = box.getSize(new THREE.Vector3());
+          const maxDim = Math.max(size.x, size.y, size.z);
+          const dist = maxDim * 1.8 || 3;
+
+          baseModelScale = Math.max(0.05, maxDim * 0.35);
+          updateAxisVisualScale();
+
+          controls.target.copy(center);
+          camera.position.set(center.x + dist * 0.7, center.y + dist * 0.6, center.z + dist * 0.9);
+          camera.near = Math.max(0.0005, maxDim / 2000);
+          camera.far = Math.max(1000, maxDim * 100);
+          camera.updateProjectionMatrix();
+          controls.update();
+        }
+
+        exportBtn.disabled = false;
+        updateUI();
+        logStatus(`読込完了: ${file.name} (メッシュ数: ${selectableMeshes.length})`);
+        showToast(`「${file.name}」を読み込みました`);
+        URL.revokeObjectURL(url);
+      }, undefined, (err) => {
+        logStatus(`読込エラー: ${err.message || err}`, true);
       });
     });
 
-    document.getElementById('wireframe-toggle').addEventListener('change', (e) => {
-      applyWireframe(e.target.checked);
+    let currentExportUrl = null;
+    exportBtn.addEventListener('click', () => {
+      if (!loadedRoot) return;
+
+      logStatus('GLB書き出し処理を開始しています...');
+      resetActiveTestRotation();
+
+      const previouslySelected = Array.from(selectedMeshes);
+      clearAllSelections();
+
+      groupedMeshes.forEach(mesh => removeGroupedRedHighlight(mesh));
+      loadedRoot.updateMatrixWorld(true);
+
+      try {
+        const exporter = new GLTFExporter();
+        exporter.parse(
+          loadedRoot,
+          (result) => {
+            try {
+              if (currentExportUrl) {
+                URL.revokeObjectURL(currentExportUrl);
+              }
+              const blob = new Blob([result], { type: 'model/gltf-binary' });
+              currentExportUrl = URL.createObjectURL(blob);
+              const fileName = `${loadedFileName}_edited.glb`;
+
+              ipadDownloadLink.href = currentExportUrl;
+              ipadDownloadLink.download = fileName;
+              ipadSaveBanner.style.display = 'flex';
+
+              const link = document.createElement('a');
+              link.href = currentExportUrl;
+              link.download = fileName;
+              document.body.appendChild(link);
+              link.click();
+              document.body.removeChild(link);
+
+              restoreExportState(previouslySelected);
+              const sizeKB = Math.round(result.byteLength / 1024);
+              logStatus(`書き出し成功 (${sizeKB} KB): 上部のマットから保存できます`);
+              showToast('GLBの書き出しに成功しました！');
+            } catch (blobErr) {
+              logStatus(`保存エラー: ${blobErr.message}`, true);
+              restoreExportState(previouslySelected);
+            }
+          },
+          (error) => {
+            logStatus(`GLTF書き出しエラー: ${error && error.message ? error.message : String(error)}`, true);
+            restoreExportState(previouslySelected);
+          },
+          { binary: true, embedImages: true }
+        );
+      } catch (e) {
+        logStatus(`例外エラー: ${e.message}`, true);
+        restoreExportState(previouslySelected);
+      }
     });
 
-    document.getElementById('autorotate-toggle').addEventListener('change', (e) => {
-      controls.autoRotate = e.target.checked;
+    function restoreExportState(previouslySelected) {
+      groupedMeshes.forEach(mesh => applyGroupedRedHighlight(mesh));
+      previouslySelected.forEach(m => {
+        selectedMeshes.add(m);
+        applyHighlight(m);
+      });
+      updateUI();
+    }
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let pointerDownPos = { x: 0, y: 0 };
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      pointerDownPos = { x: e.clientX, y: e.clientY };
     });
 
-    document.getElementById('grid-toggle').addEventListener('change', (e) => {
-      gridHelper.visible = e.target.checked;
-    });
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (isDraggingGizmo || transformControls.axis !== null) return;
 
-    document.getElementById('light-slider').addEventListener('input', (e) => {
-      const val = parseFloat(e.target.value);
-      dirLight.intensity = val;
-      renderer.toneMappingExposure = val / 1.5;
-    });
+      const moveDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+      if (moveDist > 8) return;
 
-    document.getElementById('bg-select').addEventListener('change', (e) => {
-      scene.background = new THREE.Color(e.target.value);
-    });
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
 
-    document.getElementById('reset-camera-btn').addEventListener('click', resetCamera);
+      raycaster.setFromCamera(pointer, camera);
+      const intersects = raycaster.intersectObjects(selectableMeshes, false);
 
-    document.getElementById('anim-select').addEventListener('change', (e) => {
-      playAnimation(parseInt(e.target.value, 10));
-    });
-
-    document.getElementById('anim-play-btn').addEventListener('click', () => {
-      if (!activeAction) return;
-      isPlaying = !isPlaying;
-      activeAction.paused = !isPlaying;
-      document.getElementById('anim-play-btn').textContent = isPlaying ? '一時停止' : '再生';
-    });
-
-    const dropOverlay = document.getElementById('drop-overlay');
-    window.addEventListener('dragover', (e) => {
-      e.preventDefault();
-      dropOverlay.classList.add('active');
-    });
-    window.addEventListener('dragleave', (e) => {
-      if (e.relatedTarget === null) dropOverlay.classList.remove('active');
-    });
-    window.addEventListener('drop', (e) => {
-      e.preventDefault();
-      dropOverlay.classList.remove('active');
-      if (e.dataTransfer.files.length > 0) {
-        loadGLBFile(e.dataTransfer.files[0]);
+      if (intersects.length > 0) {
+        if (isPickingPivot) {
+          const hitPoint = intersects[0].point;
+          setPivotTransform(hitPoint, pivotAnchor.quaternion, true);
+          isPickingPivot = false;
+          pickPivotBtn.classList.remove('mode-active');
+          viewport.classList.remove('picking-pivot');
+          showToast('タップした位置へ中心を移動しました');
+        } else {
+          const hitMesh = intersects[0].object;
+          toggleMeshSelection(hitMesh);
+        }
       }
     });
 
     window.addEventListener('resize', () => {
-      updateCameraAspect();
-      renderer.setSize(window.innerWidth, window.innerHeight);
+      camera.aspect = viewport.clientWidth / viewport.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(viewport.clientWidth, viewport.clientHeight);
     });
 
     function animate() {
       requestAnimationFrame(animate);
-      const delta = clock.getDelta();
-      if (mixer && isPlaying) mixer.update(delta);
-      updateAllPathsMovement(delta);
-      if (controls.enabled) controls.update();
-      renderer.render(scene, activeCamera);
+      controls.update();
+      highlightOverlays.forEach(({ boxHelper }) => boxHelper.update());
+      renderer.render(scene, camera);
     }
     animate();
   </script>
