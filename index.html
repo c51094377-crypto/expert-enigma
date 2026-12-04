@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>GLB 履帯結合・グループ化・範囲削除ツール</title>
+  <title>GLB 履帯結合・グループ化・範囲削除ツール (テクスチャ・各色保持対応)</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     body {
@@ -554,18 +554,18 @@
           <input type="text" id="groupNameInput" placeholder="名前入力 (新規ならL1, 編集時は保持)" />
 
           <div id="combineActionArea">
-            <div class="action-section-label" style="margin-bottom:5px;">🧩 1メッシュ結合（各色・元の角度を完全保持）</div>
+            <div class="action-section-label" style="margin-bottom:5px;">🧩 1メッシュ結合（テクスチャ・各色完全保持）</div>
             <div class="group-btn-row">
-              <button id="combineMeshLBtn" class="primary" style="background:#7c3aed; border-color:#8b5cf6;" disabled>[L] 1メッシュ結合</button>
-              <button id="combineMeshRBtn" class="primary" style="background:#c026d3; border-color:#d946ef;" disabled>[R] 1メッシュ結合</button>
+              <button id="combineMeshLBtn" class="primary" style="background:#7c3aed; border-color:#8b5cf6;" disabled>[L] 結合 / 上書き</button>
+              <button id="combineMeshRBtn" class="primary" style="background:#c026d3; border-color:#d946ef;" disabled>[R] 結合 / 上書き</button>
             </div>
           </div>
 
           <div id="groupActionArea" style="display:none;">
-            <div class="action-section-label" style="margin-bottom:5px;">📁 グループ化（階層構造のまとめ）</div>
+            <div class="action-section-label" style="margin-bottom:5px;">📁 グループ化（角度・姿勢保持 ＆ 上書き対応）</div>
             <div class="group-btn-row">
-              <button id="mergeLBtn" class="primary" style="background:#2563eb;" disabled>[L] グループ化</button>
-              <button id="mergeRBtn" class="primary" style="background:#dc2626; border-color:#ef4444;" disabled>[R] グループ化</button>
+              <button id="mergeLBtn" class="primary" style="background:#2563eb;" disabled>[L] グループ化 / 上書き</button>
+              <button id="mergeRBtn" class="primary" style="background:#dc2626; border-color:#ef4444;" disabled>[R] グループ化 / 上書き</button>
             </div>
           </div>
         </div>
@@ -1769,10 +1769,7 @@
 
     testRotSlider.addEventListener('input', applyTestRotation);
     testAxisSelect.addEventListener('change', applyTestRotation);
-    resetTestRotBtn.addEventListener('click', () => {
-      resetActiveTestRotation();
-      showToast('テスト回転を0°に戻しました');
-    });
+    resetTestRotBtn.addEventListener('click', resetActiveTestRotation);
 
     function getNextName(prefix) {
       let name = groupNameInput.value.trim();
@@ -1790,6 +1787,8 @@
 
     function executeGroupMerge(prefix) {
       if (selectedMeshes.size === 0 || !loadedRoot) return;
+
+      resetActiveTestRotation();
 
       const pivotWorldPos = pivotAnchor.position.clone();
       const pivotWorldQuat = pivotAnchor.quaternion.clone();
@@ -1843,24 +1842,15 @@
       showToast(`グループ「${groupName}」を更新しました`);
     }
 
-    // 正確な1メッシュ結合（元の角度・色・姿勢を完全に維持し、1つのメッシュに完全に統合する）
+    // ② 1メッシュ結合 (マルチマテリアルと各テクスチャの紐付けを完全に保持する改修版)
     function executeCombineIntoSingleMesh(prefix) {
       if (selectedMeshes.size === 0 || !loadedRoot) return;
 
-      const meshesToCombine = Array.from(selectedMeshes);
+      resetActiveTestRotation();
 
-      let targetWorldMat;
-      if (hasCustomPivotPos) {
-        targetWorldMat = new THREE.Matrix4().compose(
-          pivotAnchor.position,
-          pivotAnchor.quaternion,
-          new THREE.Vector3(1, 1, 1)
-        );
-      } else {
-        const firstMesh = meshesToCombine[0];
-        firstMesh.updateWorldMatrix(true, false);
-        targetWorldMat = firstMesh.matrixWorld.clone();
-      }
+      const meshesToCombine = Array.from(selectedMeshes);
+      const pivotWorldPos = pivotAnchor.position.clone();
+      const pivotWorldQuat = pivotAnchor.quaternion.clone();
 
       clearAllSelections();
       meshesToCombine.forEach(m => {
@@ -1874,6 +1864,7 @@
         }
       });
 
+      let targetWorldMat;
       let targetMeshName = '';
 
       if (editingTarget && editingTarget.type === 'mergedMesh') {
@@ -1901,6 +1892,11 @@
         if (existingMesh.geometry) existingMesh.geometry.dispose();
       } else {
         targetMeshName = getNextName(prefix);
+        targetWorldMat = new THREE.Matrix4().compose(
+          pivotWorldPos,
+          pivotWorldQuat,
+          new THREE.Vector3(1, 1, 1)
+        );
       }
 
       const targetWorldInv = targetWorldMat.clone().invert();
@@ -1971,9 +1967,16 @@
       mergedGeometry.computeBoundingBox();
       mergedGeometry.computeBoundingSphere();
 
+      // 各マテリアルおよび割り当てられているテクスチャマップを完全に保護・保持する
       const finalMaterials = collectedMaterials.map(mat => {
         const m = mat.clone();
         if ('side' in m) m.side = THREE.DoubleSide;
+        // テクスチャが存在する場合は参照が外れないように複製/保持
+        if (mat.map) m.map = mat.map;
+        if (mat.normalMap) m.normalMap = mat.normalMap;
+        if (mat.roughnessMap) m.roughnessMap = mat.roughnessMap;
+        if (mat.metalnessMap) m.metalnessMap = mat.metalnessMap;
+        m.needsUpdate = true;
         return m;
       });
 
@@ -2007,8 +2010,8 @@
       editingTarget = null;
       groupNameInput.value = '';
       updateUI();
-      logStatus(`「${targetMeshName}」として1メッシュ結合完了（各色・元の角度保持）`);
-      showToast(`「${targetMeshName}」に1メッシュ結合しました`);
+      logStatus(`「${targetMeshName}」としてテクスチャ・各色・姿勢を保持したまま上書き結合完了`);
+      showToast(`「${targetMeshName}」にテクスチャを保持して上書き結合しました`);
     }
 
     mergeLBtn.addEventListener('click', () => executeGroupMerge('L'));
