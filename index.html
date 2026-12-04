@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>GLB 履帯結合・グループ化・範囲削除ツール (テクスチャ・各色保持対応)</title>
+  <title>GLB 履帯結合・グループ化・範囲削除 (テクスチャ保持版)</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     body {
@@ -112,6 +112,7 @@
       overflow-x: hidden;
     }
 
+    /* モード切り替えタブ */
     .mode-tabs {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -485,7 +486,7 @@
 </head>
 <body>
   <header>
-    <h1>GLB 履帯結合・グループ化・範囲削除</h1>
+    <h1>GLB 履帯結合・グループ化・範囲削除 (テクスチャ保持版)</h1>
     <div class="toolbar">
       <label class="file-label">
         GLB読込
@@ -498,12 +499,14 @@
 
   <div class="main-container">
     <aside>
+      <!-- モード切り替えタブ -->
       <div class="mode-tabs">
         <button id="tabCombineBtn" class="mode-tab-btn active-combine">🧩 結合</button>
         <button id="tabGroupBtn" class="mode-tab-btn">📁 グループ</button>
         <button id="tabDeleteBtn" class="mode-tab-btn">🗑 範囲削除</button>
       </div>
 
+      <!-- 選択中メッシュ（結合・グループモード時表示） -->
       <div class="panel-section" id="selectionPanelSection">
         <div class="panel-header">
           <span>選択中のメッシュ</span>
@@ -516,9 +519,10 @@
         </div>
       </div>
 
+      <!-- 範囲削除専用パネル（範囲削除モード時のみ表示） -->
       <div class="controls-area" id="deleteModeSection" style="display:none;">
         <div class="execute-box" style="border-color:#7f1d1d;">
-          <div class="action-section-label" style="color:#fca5a5;">🗑 範囲ボックス操作（実体頂点で厳密判定）</div>
+          <div class="action-section-label" style="color:#fca5a5;">🗑 範囲ボックス操作（矢印ドラッグで範囲指定）</div>
           <div class="group-btn-row">
             <button id="delGizmoMoveBtn" class="gizmo-active" disabled>✥ 範囲移動</button>
             <button id="delGizmoScaleBtn" disabled>⤢ 範囲サイズ(XYZ)</button>
@@ -534,11 +538,6 @@
             <div class="coord-field"><span>奥Z</span><input type="number" id="delSizeZ" step="0.05" min="0.01" value="1.0" /></div>
           </div>
 
-          <label class="checkbox-row">
-            <input type="checkbox" id="delStrictCenterChk" />
-            <span>メッシュの重心(中心)が範囲内にある場合のみ対象にする</span>
-          </label>
-
           <div class="rot-info" style="color:#fca5a5; border-color:#7f1d1d;">
             範囲内ヒット数: <strong id="inRangeMeshCount">0</strong> 個のメッシュ
           </div>
@@ -549,18 +548,21 @@
         </div>
       </div>
 
+      <!-- 結合・グループ共通コントロール（結合・グループモード時表示） -->
       <div class="controls-area" id="combineGroupControlsArea">
         <div class="execute-box">
           <input type="text" id="groupNameInput" placeholder="名前入力 (新規ならL1, 編集時は保持)" />
 
+          <!-- 結合モード専用ボタン群 -->
           <div id="combineActionArea">
-            <div class="action-section-label" style="margin-bottom:5px;">🧩 1メッシュ結合（テクスチャ・各色完全保持）</div>
+            <div class="action-section-label" style="margin-bottom:5px;">🧩 1メッシュ結合（テクスチャ・角度保持 ＆ 上書き）</div>
             <div class="group-btn-row">
               <button id="combineMeshLBtn" class="primary" style="background:#7c3aed; border-color:#8b5cf6;" disabled>[L] 結合 / 上書き</button>
               <button id="combineMeshRBtn" class="primary" style="background:#c026d3; border-color:#d946ef;" disabled>[R] 結合 / 上書き</button>
             </div>
           </div>
 
+          <!-- グループモード専用ボタン群 -->
           <div id="groupActionArea" style="display:none;">
             <div class="action-section-label" style="margin-bottom:5px;">📁 グループ化（角度・姿勢保持 ＆ 上書き対応）</div>
             <div class="group-btn-row">
@@ -691,7 +693,6 @@
     const combineMeshRBtn = document.getElementById('combineMeshRBtn');
     const clearSelectionBtn = document.getElementById('clearSelectionBtn');
     const exportBtn = document.getElementById('exportBtn');
-    const toastEl = document.getElementById('toast');
     const statusLogEl = document.getElementById('statusLog');
     const hudHint = document.getElementById('hudHint');
 
@@ -711,7 +712,6 @@
     const delSizeXInput = document.getElementById('delSizeX');
     const delSizeYInput = document.getElementById('delSizeY');
     const delSizeZInput = document.getElementById('delSizeZ');
-    const delStrictCenterChk = document.getElementById('delStrictCenterChk');
     const inRangeMeshCountEl = document.getElementById('inRangeMeshCount');
     const executeRangeDeleteBtn = document.getElementById('executeRangeDeleteBtn');
 
@@ -799,17 +799,15 @@
     const deleteBoxMat = new THREE.MeshBasicMaterial({
       color: 0xef4444,
       transparent: true,
-      opacity: 0.16,
+      opacity: 0.22,
       depthWrite: false,
       side: THREE.DoubleSide
     });
     const deleteBoxMesh = new THREE.Mesh(deleteBoxGeo, deleteBoxMat);
-    deleteBoxMesh.raycast = () => {};
     const deleteBoxEdges = new THREE.LineSegments(
       new THREE.EdgesGeometry(deleteBoxGeo),
       new THREE.LineBasicMaterial({ color: 0xf87171, depthTest: false })
     );
-    deleteBoxEdges.raycast = () => {};
     deleteRangeBoxGroup.add(deleteBoxMesh);
     deleteRangeBoxGroup.add(deleteBoxEdges);
     deleteRangeBoxGroup.visible = false;
@@ -879,6 +877,7 @@
     let activeTestInitialQuat = new THREE.Quaternion();
 
     function showToast(msg) {
+      const toastEl = document.getElementById('toast');
       toastEl.textContent = msg;
       toastEl.classList.add('show');
       clearTimeout(showToast._timer);
@@ -1016,7 +1015,6 @@
     delSizeXInput.addEventListener('input', updateDeleteBoxFromInputs);
     delSizeYInput.addEventListener('input', updateDeleteBoxFromInputs);
     delSizeZInput.addEventListener('input', updateDeleteBoxFromInputs);
-    delStrictCenterChk.addEventListener('change', updateRangeDeletePreview);
 
     function clearDeletePreviewOverlays() {
       deleteOverlays.forEach((overlay, uuid) => {
@@ -1026,44 +1024,13 @@
           overlay.wireMesh.geometry.dispose();
           overlay.wireMesh.material.dispose();
         }
+        if (overlay.boxHelper) {
+          scene.remove(overlay.boxHelper);
+          overlay.boxHelper.dispose();
+        }
       });
       deleteOverlays.clear();
       deleteCandidateMeshes.clear();
-    }
-
-    function isMeshInsideRangeBox(mesh, rangeBox, strictCenterOnly) {
-      if (!mesh.geometry || !mesh.geometry.attributes.position) return false;
-      mesh.updateWorldMatrix(true, false);
-
-      const posAttr = mesh.geometry.attributes.position;
-      const count = posAttr.count;
-      if (count === 0) return false;
-
-      const v = new THREE.Vector3();
-
-      if (strictCenterOnly) {
-        const center = new THREE.Vector3();
-        const step = Math.max(1, Math.floor(count / 200));
-        let sampled = 0;
-        for (let i = 0; i < count; i += step) {
-          v.fromBufferAttribute(posAttr, i).applyMatrix4(mesh.matrixWorld);
-          center.add(v);
-          sampled++;
-        }
-        if (sampled > 0) center.divideScalar(sampled);
-        return rangeBox.containsPoint(center);
-      } else {
-        const roughBox = new THREE.Box3().setFromObject(mesh);
-        if (roughBox.isEmpty() || !rangeBox.intersectsBox(roughBox)) return false;
-
-        for (let i = 0; i < count; i++) {
-          v.fromBufferAttribute(posAttr, i).applyMatrix4(mesh.matrixWorld);
-          if (rangeBox.containsPoint(v)) {
-            return true;
-          }
-        }
-        return false;
-      }
     }
 
     function updateRangeDeletePreview() {
@@ -1079,25 +1046,28 @@
         deleteRangeBoxGroup.position,
         deleteRangeBoxGroup.scale
       );
-      const strictCenterOnly = delStrictCenterChk.checked;
 
       selectableMeshes.forEach(mesh => {
         if (!mesh.parent) return;
-        if (isMeshInsideRangeBox(mesh, rangeBox, strictCenterOnly)) {
+        mesh.updateWorldMatrix(true, false);
+        const meshBox = new THREE.Box3().setFromObject(mesh);
+        if (!meshBox.isEmpty() && rangeBox.intersectsBox(meshBox)) {
           deleteCandidateMeshes.add(mesh);
 
           const wireGeo = new THREE.WireframeGeometry(mesh.geometry);
           const wireMat = new THREE.LineBasicMaterial({
             color: 0xff3333,
-            depthTest: true,
+            depthTest: false,
             transparent: true,
             opacity: 0.9
           });
           const wireMesh = new THREE.LineSegments(wireGeo, wireMat);
-          wireMesh.raycast = () => {};
           mesh.add(wireMesh);
 
-          deleteOverlays.set(mesh.uuid, { wireMesh });
+          const boxHelper = new THREE.BoxHelper(mesh, 0xff4444);
+          scene.add(boxHelper);
+
+          deleteOverlays.set(mesh.uuid, { wireMesh, boxHelper });
         }
       });
 
@@ -1455,9 +1425,9 @@
         const m = mat.clone();
         if ('emissive' in m) {
           m.emissive = new THREE.Color(0x1d4ed8);
-          m.emissiveIntensity = 0.6;
+          m.emissiveIntensity = 0.55;
         } else if ('color' in m) {
-          m.color.lerp(new THREE.Color(0x3b82f6), 0.5);
+          m.color.lerp(new THREE.Color(0x3b82f6), 0.45);
         }
         return m;
       };
@@ -1465,18 +1435,20 @@
         ? mesh.material.map(cloneMat)
         : cloneMat(mesh.material);
 
-      const edgesGeo = new THREE.EdgesGeometry(mesh.geometry, 25);
-      const edgesMat = new THREE.LineBasicMaterial({
+      const wireGeo = new THREE.WireframeGeometry(mesh.geometry);
+      const wireMat = new THREE.LineBasicMaterial({
         color: 0x38bdf8,
         depthTest: true,
         transparent: true,
-        opacity: 0.9
+        opacity: 0.85
       });
-      const wireMesh = new THREE.LineSegments(edgesGeo, edgesMat);
-      wireMesh.raycast = () => {};
+      const wireMesh = new THREE.LineSegments(wireGeo, wireMat);
       mesh.add(wireMesh);
 
-      highlightOverlays.set(mesh.uuid, { wireMesh });
+      const boxHelper = new THREE.BoxHelper(mesh, 0xfacc15);
+      scene.add(boxHelper);
+
+      highlightOverlays.set(mesh.uuid, { boxHelper, wireMesh });
     }
 
     function removeHighlight(mesh) {
@@ -1485,6 +1457,9 @@
         mesh.remove(overlay.wireMesh);
         overlay.wireMesh.geometry.dispose();
         overlay.wireMesh.material.dispose();
+
+        scene.remove(overlay.boxHelper);
+        overlay.boxHelper.dispose();
 
         highlightOverlays.delete(mesh.uuid);
       }
@@ -1521,15 +1496,14 @@
         ? mesh.material.map(cloneMat)
         : cloneMat(mesh.material);
 
-      const edgesGeo = new THREE.EdgesGeometry(mesh.geometry, 25);
-      const edgesMat = new THREE.LineBasicMaterial({
+      const wireGeo = new THREE.WireframeGeometry(mesh.geometry);
+      const wireMat = new THREE.LineBasicMaterial({
         color: 0xf87171,
         depthTest: true,
         transparent: true,
-        opacity: 0.7
+        opacity: 0.65
       });
-      const wireMesh = new THREE.LineSegments(edgesGeo, edgesMat);
-      wireMesh.raycast = () => {};
+      const wireMesh = new THREE.LineSegments(wireGeo, wireMat);
       mesh.add(wireMesh);
 
       groupedOverlays.set(mesh.uuid, { wireMesh });
@@ -1842,7 +1816,7 @@
       showToast(`グループ「${groupName}」を更新しました`);
     }
 
-    // ② 1メッシュ結合 (マルチマテリアルと各テクスチャの紐付けを完全に保持する改修版)
+    // テクスチャ・マテリアルを保持した1メッシュ結合処理
     function executeCombineIntoSingleMesh(prefix) {
       if (selectedMeshes.size === 0 || !loadedRoot) return;
 
@@ -1866,10 +1840,12 @@
 
       let targetWorldMat;
       let targetMeshName = '';
+      let baseSourceMaterial = null;
 
       if (editingTarget && editingTarget.type === 'mergedMesh') {
         const existingMesh = editingTarget.object;
         targetMeshName = existingMesh.name;
+        baseSourceMaterial = Array.isArray(existingMesh.material) ? existingMesh.material[0] : existingMesh.material;
 
         existingMesh.updateWorldMatrix(true, false);
         targetWorldMat = existingMesh.matrixWorld.clone();
@@ -1879,8 +1855,7 @@
           if (origGeo.index) origGeo = origGeo.toNonIndexed();
           origGeo.applyMatrix4(existingMesh.matrixWorld);
           
-          const origMats = Array.isArray(existingMesh.material) ? existingMesh.material : [existingMesh.material];
-          const tempMesh = new THREE.Mesh(origGeo, origMats);
+          const tempMesh = new THREE.Mesh(origGeo, existingMesh.material);
           meshesToCombine.unshift(tempMesh);
         }
 
@@ -1901,10 +1876,15 @@
 
       const targetWorldInv = targetWorldMat.clone().invert();
       const normalizedGeos = [];
-      const collectedMaterials = [];
 
       meshesToCombine.forEach(mesh => {
         if (!mesh.geometry || !mesh.geometry.attributes.position) return;
+
+        // 元のマテリアルやテクスチャを優先して取得
+        if (!baseSourceMaterial) {
+          const mat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+          if (mat) baseSourceMaterial = mat;
+        }
 
         mesh.updateWorldMatrix(true, false);
         const toNewLocalMat = new THREE.Matrix4().multiplyMatrices(targetWorldInv, mesh.matrixWorld);
@@ -1928,25 +1908,7 @@
             geo.deleteAttribute(attrName);
           }
         }
-
-        const meshMats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-        
-        if (geo.groups && geo.groups.length > 0) {
-          const clonedGroups = geo.groups.map(g => {
-            const matToAssign = meshMats[g.materialIndex] || meshMats[0];
-            const newMatIdx = collectedMaterials.length;
-            collectedMaterials.push(matToAssign);
-            return { start: g.start, count: g.count, materialIndex: newMatIdx };
-          });
-          geo.clearGroups();
-          clonedGroups.forEach(g => geo.addGroup(g.start, g.count, g.materialIndex));
-        } else {
-          const matToAssign = meshMats[0] || new THREE.MeshStandardMaterial({ color: 0x888888 });
-          const newMatIdx = collectedMaterials.length;
-          collectedMaterials.push(matToAssign);
-          geo.clearGroups();
-          geo.addGroup(0, posCount, newMatIdx);
-        }
+        geo.clearGroups();
 
         normalizedGeos.push(geo);
       });
@@ -1956,7 +1918,7 @@
         return;
       }
 
-      const mergedGeometry = BufferGeometryUtils.mergeGeometries(normalizedGeos, true);
+      const mergedGeometry = BufferGeometryUtils.mergeGeometries(normalizedGeos, false);
       normalizedGeos.forEach(g => g.dispose());
 
       if (!mergedGeometry) {
@@ -1967,20 +1929,23 @@
       mergedGeometry.computeBoundingBox();
       mergedGeometry.computeBoundingSphere();
 
-      // 各マテリアルおよび割り当てられているテクスチャマップを完全に保護・保持する
-      const finalMaterials = collectedMaterials.map(mat => {
-        const m = mat.clone();
-        if ('side' in m) m.side = THREE.DoubleSide;
-        // テクスチャが存在する場合は参照が外れないように複製/保持
-        if (mat.map) m.map = mat.map;
-        if (mat.normalMap) m.normalMap = mat.normalMap;
-        if (mat.roughnessMap) m.roughnessMap = mat.roughnessMap;
-        if (mat.metalnessMap) m.metalnessMap = mat.metalnessMap;
-        m.needsUpdate = true;
-        return m;
-      });
+      // 元のテクスチャ（map）や色・質感を完璧に引き継いだマテリアルを生成
+      let cleanMaterial;
+      if (baseSourceMaterial) {
+        cleanMaterial = baseSourceMaterial.clone();
+        cleanMaterial.name = `${prefix}_CombinedMat`;
+        cleanMaterial.side = THREE.DoubleSide;
+      } else {
+        cleanMaterial = new THREE.MeshStandardMaterial({
+          name: `${prefix}_CombinedMat`,
+          color: new THREE.Color(0x888888),
+          roughness: 0.6,
+          metalness: 0.2,
+          side: THREE.DoubleSide
+        });
+      }
 
-      const mergedMesh = new THREE.Mesh(mergedGeometry, finalMaterials);
+      const mergedMesh = new THREE.Mesh(mergedGeometry, cleanMaterial);
       mergedMesh.name = targetMeshName;
 
       loadedRoot.add(mergedMesh);
@@ -2010,8 +1975,8 @@
       editingTarget = null;
       groupNameInput.value = '';
       updateUI();
-      logStatus(`「${targetMeshName}」としてテクスチャ・各色・姿勢を保持したまま上書き結合完了`);
-      showToast(`「${targetMeshName}」にテクスチャを保持して上書き結合しました`);
+      logStatus(`「${targetMeshName}」としてテクスチャ・姿勢を保持して上書き結合完了`);
+      showToast(`「${targetMeshName}」に上書き結合しました`);
     }
 
     mergeLBtn.addEventListener('click', () => executeGroupMerge('L'));
@@ -2214,6 +2179,8 @@
     function animate() {
       requestAnimationFrame(animate);
       controls.update();
+      highlightOverlays.forEach(({ boxHelper }) => boxHelper.update());
+      deleteOverlays.forEach(({ boxHelper }) => boxHelper.update());
       renderer.render(scene, camera);
     }
     animate();
