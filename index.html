@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>GLB 履帯結合・グループ化・範囲削除ツール (角度完全保持版)</title>
+  <title>GLB 履帯結合・グループ化・範囲削除ツール</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     body {
@@ -554,18 +554,18 @@
           <input type="text" id="groupNameInput" placeholder="名前入力 (新規ならL1, 編集時は保持)" />
 
           <div id="combineActionArea">
-            <div class="action-section-label" style="margin-bottom:5px;">🧩 1メッシュ結合（元の角度・色・姿勢を完全保持）</div>
+            <div class="action-section-label" style="margin-bottom:5px;">🧩 1メッシュ結合（各色・元の角度を完全保持）</div>
             <div class="group-btn-row">
-              <button id="combineMeshLBtn" class="primary" style="background:#7c3aed; border-color:#8b5cf6;" disabled>[L] 結合 / 上書き</button>
-              <button id="combineMeshRBtn" class="primary" style="background:#c026d3; border-color:#d946ef;" disabled>[R] 結合 / 上書き</button>
+              <button id="combineMeshLBtn" class="primary" style="background:#7c3aed; border-color:#8b5cf6;" disabled>[L] 1メッシュ結合</button>
+              <button id="combineMeshRBtn" class="primary" style="background:#c026d3; border-color:#d946ef;" disabled>[R] 1メッシュ結合</button>
             </div>
           </div>
 
           <div id="groupActionArea" style="display:none;">
-            <div class="action-section-label" style="margin-bottom:5px;">📁 グループ化（角度・姿勢保持 ＆ 上書き対応）</div>
+            <div class="action-section-label" style="margin-bottom:5px;">📁 グループ化（階層構造のまとめ）</div>
             <div class="group-btn-row">
-              <button id="mergeLBtn" class="primary" style="background:#2563eb;" disabled>[L] グループ化 / 上書き</button>
-              <button id="mergeRBtn" class="primary" style="background:#dc2626; border-color:#ef4444;" disabled>[R] グループ化 / 上書き</button>
+              <button id="mergeLBtn" class="primary" style="background:#2563eb;" disabled>[L] グループ化</button>
+              <button id="mergeRBtn" class="primary" style="background:#dc2626; border-color:#ef4444;" disabled>[R] グループ化</button>
             </div>
           </div>
         </div>
@@ -1843,14 +1843,12 @@
       showToast(`グループ「${groupName}」を更新しました`);
     }
 
-    // 1メッシュ結合 (角度や軸を一切変更していない場合は、パーツの元々のワールド行列を完全に維持して結合)
+    // 正確な1メッシュ結合（元の角度・色・姿勢を完全に維持し、1つのメッシュに完全に統合する）
     function executeCombineIntoSingleMesh(prefix) {
       if (selectedMeshes.size === 0 || !loadedRoot) return;
 
       const meshesToCombine = Array.from(selectedMeshes);
 
-      // 【重要修正】ユーザーが明示的に軸の位置・回転を調整していない（または初期状態の）場合は、
-      // 最初のメッシュが持っているワールド行列（位置・角度・スケール）をそのまま結合基準にすることで、元々の角度を100%完全保持する
       let targetWorldMat;
       if (hasCustomPivotPos) {
         targetWorldMat = new THREE.Matrix4().compose(
@@ -1859,7 +1857,6 @@
           new THREE.Vector3(1, 1, 1)
         );
       } else {
-        // ユーザーが一切いじっていない場合は、選択された最初のメッシュのワールド行列を基準にする
         const firstMesh = meshesToCombine[0];
         firstMesh.updateWorldMatrix(true, false);
         targetWorldMat = firstMesh.matrixWorld.clone();
@@ -2010,8 +2007,8 @@
       editingTarget = null;
       groupNameInput.value = '';
       updateUI();
-      logStatus(`「${targetMeshName}」として元々の角度・色を完全に保持して結合完了`);
-      showToast(`「${targetMeshName}」に元の角度を完全保持して結合しました`);
+      logStatus(`「${targetMeshName}」として1メッシュ結合完了（各色・元の角度保持）`);
+      showToast(`「${targetMeshName}」に1メッシュ結合しました`);
     }
 
     mergeLBtn.addEventListener('click', () => executeGroupMerge('L'));
