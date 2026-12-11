@@ -492,6 +492,7 @@
         GLB読込
         <input type="file" id="fileInput" accept=".glb,.gltf" />
       </label>
+      <button id="selectAllBtn" disabled>全選択</button>
       <button id="clearSelectionBtn" disabled>解除</button>
       <button id="exportBtn" class="success" disabled>GLB出力</button>
     </div>
@@ -691,6 +692,7 @@
     const mergeRBtn = document.getElementById('mergeRBtn');
     const combineMeshLBtn = document.getElementById('combineMeshLBtn');
     const combineMeshRBtn = document.getElementById('combineMeshRBtn');
+    const selectAllBtn = document.getElementById('selectAllBtn');
     const clearSelectionBtn = document.getElementById('clearSelectionBtn');
     const exportBtn = document.getElementById('exportBtn');
     const statusLogEl = document.getElementById('statusLog');
@@ -1543,6 +1545,26 @@
       updateUI();
     }
 
+    function selectAllMeshes() {
+      if (!loadedRoot || selectableMeshes.length === 0) return;
+      if (currentAppMode === 'delete') {
+        switchAppMode('combine');
+      }
+      selectableMeshes.forEach(mesh => {
+        if (!selectedMeshes.has(mesh)) {
+          selectedMeshes.add(mesh);
+          applyHighlight(mesh);
+        }
+      });
+      if (!hasCustomPivotPos) {
+        computeAutoCenterAndOrientation();
+      }
+      updateUI();
+      showToast(`全 ${selectableMeshes.length} 個のメッシュを選択しました`);
+    }
+
+    selectAllBtn.addEventListener('click', selectAllMeshes);
+
     function clearAllSelections() {
       selectedMeshes.forEach(mesh => removeHighlight(mesh));
       selectedMeshes.clear();
@@ -1577,6 +1599,7 @@
       resetRotAxisBtn.disabled = !hasSel;
       applyMeshPivotOnlyBtn.disabled = !hasSel;
       testSelectedMeshBtn.disabled = !hasSel;
+      selectAllBtn.disabled = !hasModel || selectableMeshes.length === 0;
       clearSelectionBtn.disabled = selectedMeshes.size === 0;
 
       delGizmoMoveBtn.disabled = !hasModel;
@@ -1816,7 +1839,6 @@
       showToast(`グループ「${groupName}」を更新しました`);
     }
 
-    // テクスチャ・マテリアルを保持した1メッシュ結合処理
     function executeCombineIntoSingleMesh(prefix) {
       if (selectedMeshes.size === 0 || !loadedRoot) return;
 
@@ -1880,7 +1902,6 @@
       meshesToCombine.forEach(mesh => {
         if (!mesh.geometry || !mesh.geometry.attributes.position) return;
 
-        // 元のマテリアルやテクスチャを優先して取得
         if (!baseSourceMaterial) {
           const mat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
           if (mat) baseSourceMaterial = mat;
@@ -1929,7 +1950,6 @@
       mergedGeometry.computeBoundingBox();
       mergedGeometry.computeBoundingSphere();
 
-      // 元のテクスチャ（map）や色・質感を完璧に引き継いだマテリアルを生成
       let cleanMaterial;
       if (baseSourceMaterial) {
         cleanMaterial = baseSourceMaterial.clone();
