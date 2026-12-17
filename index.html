@@ -1035,6 +1035,55 @@
       deleteCandidateMeshes.clear();
     }
 
+    function isMeshActuallyInRange(mesh, rangeBox) {
+      if (!mesh || !mesh.geometry || !mesh.geometry.attributes.position) return false;
+      mesh.updateWorldMatrix(true, false);
+      const meshBox = new THREE.Box3().setFromObject(mesh);
+      if (meshBox.isEmpty() || !rangeBox.intersectsBox(meshBox)) return false;
+
+      const posAttr = mesh.geometry.attributes.position;
+      const indexAttr = mesh.geometry.index;
+      const vA = new THREE.Vector3();
+      const vB = new THREE.Vector3();
+      const vC = new THREE.Vector3();
+      const tri = new THREE.Triangle();
+      const closest = new THREE.Vector3();
+      const triBox = new THREE.Box3();
+
+      const processTri = (i0, i1, i2) => {
+        vA.fromBufferAttribute(posAttr, i0).applyMatrix4(mesh.matrixWorld);
+        vB.fromBufferAttribute(posAttr, i1).applyMatrix4(mesh.matrixWorld);
+        vC.fromBufferAttribute(posAttr, i2).applyMatrix4(mesh.matrixWorld);
+
+        if (rangeBox.containsPoint(vA) || rangeBox.containsPoint(vB) || rangeBox.containsPoint(vC)) {
+          return true;
+        }
+
+        triBox.makeEmpty().expandByPoint(vA).expandByPoint(vB).expandByPoint(vC);
+        if (!rangeBox.intersectsBox(triBox)) return false;
+
+        tri.set(vA, vB, vC);
+        const boxCenter = rangeBox.getCenter(new THREE.Vector3());
+        tri.closestPointToPoint(boxCenter, closest);
+        return rangeBox.containsPoint(closest);
+      };
+
+      if (indexAttr) {
+        for (let i = 0; i < indexAttr.count; i += 3) {
+          if (processTri(indexAttr.getX(i), indexAttr.getX(i + 1), indexAttr.getX(i + 2))) {
+            return true;
+          }
+        }
+      } else {
+        for (let i = 0; i < posAttr.count; i += 3) {
+          if (processTri(i, i + 1, i + 2)) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
     function updateRangeDeletePreview() {
       clearDeletePreviewOverlays();
       if (!loadedRoot || currentAppMode !== 'delete' || !deleteRangeBoxGroup.visible) {
@@ -1051,9 +1100,7 @@
 
       selectableMeshes.forEach(mesh => {
         if (!mesh.parent) return;
-        mesh.updateWorldMatrix(true, false);
-        const meshBox = new THREE.Box3().setFromObject(mesh);
-        if (!meshBox.isEmpty() && rangeBox.intersectsBox(meshBox)) {
+        if (isMeshActuallyInRange(mesh, rangeBox)) {
           deleteCandidateMeshes.add(mesh);
 
           const wireGeo = new THREE.WireframeGeometry(mesh.geometry);
