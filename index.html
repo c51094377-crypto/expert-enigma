@@ -492,6 +492,7 @@
         GLB読込
         <input type="file" id="fileInput" accept=".glb,.gltf" />
       </label>
+      <button id="rangeSelectBtn" disabled>範囲選択</button>
       <button id="selectAllBtn" disabled>全選択</button>
       <button id="clearSelectionBtn" disabled>解除</button>
       <button id="exportBtn" class="success" disabled>GLB出力</button>
@@ -692,6 +693,7 @@
     const mergeRBtn = document.getElementById('mergeRBtn');
     const combineMeshLBtn = document.getElementById('combineMeshLBtn');
     const combineMeshRBtn = document.getElementById('combineMeshRBtn');
+    const rangeSelectBtn = document.getElementById('rangeSelectBtn');
     const selectAllBtn = document.getElementById('selectAllBtn');
     const clearSelectionBtn = document.getElementById('clearSelectionBtn');
     const exportBtn = document.getElementById('exportBtn');
@@ -747,6 +749,7 @@
     const resetTestRotBtn = document.getElementById('resetTestRotBtn');
 
     let currentAppMode = 'combine';
+    let isRangeSelectActive = false;
 
     function logStatus(msg, isError = false) {
       statusLogEl.textContent = msg;
@@ -816,6 +819,26 @@
     deleteRangeBoxGroup.renderOrder = 998;
     scene.add(deleteRangeBoxGroup);
 
+    const selectRangeBoxGroup = new THREE.Group();
+    const selectBoxGeo = new THREE.BoxGeometry(1, 1, 1);
+    const selectBoxMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.2,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    const selectBoxMesh = new THREE.Mesh(selectBoxGeo, selectBoxMat);
+    const selectBoxEdges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(selectBoxGeo),
+      new THREE.LineBasicMaterial({ color: 0x7dd3fc, depthTest: false })
+    );
+    selectRangeBoxGroup.add(selectBoxMesh);
+    selectRangeBoxGroup.add(selectBoxEdges);
+    selectRangeBoxGroup.visible = false;
+    selectRangeBoxGroup.renderOrder = 997;
+    scene.add(selectRangeBoxGroup);
+
     const transformControls = new TransformControls(camera, renderer.domElement);
     transformControls.setSpace('local');
     transformControls.setSize(0.6);
@@ -839,6 +862,14 @@
         delSizeYInput.value = Number(deleteRangeBoxGroup.scale.y.toFixed(3));
         delSizeZInput.value = Number(deleteRangeBoxGroup.scale.z.toFixed(3));
         updateRangeDeletePreview();
+        return;
+      }
+
+      if (isRangeSelectActive && selectRangeBoxGroup.visible) {
+        selectRangeBoxGroup.scale.x = Math.max(0.005, Math.abs(selectRangeBoxGroup.scale.x));
+        selectRangeBoxGroup.scale.y = Math.max(0.005, Math.abs(selectRangeBoxGroup.scale.y));
+        selectRangeBoxGroup.scale.z = Math.max(0.005, Math.abs(selectRangeBoxGroup.scale.z));
+        applyRangeSelectionFromBox();
         return;
       }
 
@@ -886,6 +917,90 @@
       showToast._timer = setTimeout(() => toastEl.classList.remove('show'), 2600);
     }
 
+    function initSelectBoxToModelCenter() {
+      if (!loadedRoot) return;
+      const box = new THREE.Box3().setFromObject(loadedRoot);
+      if (!box.isEmpty()) {
+        const center = box.getCenter(new THREE.Vector3());
+        const size = box.getSize(new THREE.Vector3());
+        selectRangeBoxGroup.position.copy(center);
+        selectRangeBoxGroup.rotation.set(0, 0, 0);
+        selectRangeBoxGroup.scale.set(
+          Math.max(0.05, size.x * 0.4),
+          Math.max(0.05, size.y * 0.4),
+          Math.max(0.05, size.z * 0.4)
+        );
+      } else {
+        selectRangeBoxGroup.position.set(0, 0, 0);
+        selectRangeBoxGroup.scale.set(1, 1, 1);
+      }
+      selectRangeBoxGroup.updateMatrixWorld(true);
+    }
+
+    function applyRangeSelectionFromBox() {
+      if (!loadedRoot || !selectRangeBoxGroup.visible) return;
+      selectRangeBoxGroup.updateMatrixWorld(true);
+      const rangeBox = new THREE.Box3().setFromCenterAndSize(
+        selectRangeBoxGroup.position,
+        selectRangeBoxGroup.scale
+      );
+
+      selectableMeshes.forEach(mesh => {
+        if (!mesh.parent) return;
+        if (isMeshActuallyInRange(mesh, rangeBox)) {
+          if (!selectedMeshes.has(mesh)) {
+            selectedMeshes.add(mesh);
+            applyHighlight(mesh);
+          }
+        }
+      });
+
+      if (!hasCustomPivotPos) {
+        computeAutoCenterAndOrientation();
+      }
+      updateUI();
+    }
+
+    function setRangeSelectMode(active) {
+      if (!loadedRoot) return;
+      if (active && currentAppMode === 'delete') {
+        switchAppMode('combine');
+      }
+      isRangeSelectActive = active;
+      rangeSelectBtn.classList.toggle('mode-active', isRangeSelectActive);
+
+      if (isRangeSelectActive) {
+        if (selectRangeBoxGroup.scale.x === 1 && selectRangeBoxGroup.scale.y === 1 && selectRangeBoxGroup.scale.z === 1 && selectRangeBoxGroup.position.lengthSq() === 0) {
+          initSelectBoxToModelCenter();
+        }
+        selectRangeBoxGroup.visible = true;
+        pivotAnchor.visible = false;
+        transformControls.setMode('translate');
+        transformControls.attach(selectRangeBoxGroup);
+        transformControls.visible = true;
+        transformControls.enabled = true;
+        transformControls.setSize(0.85);
+        applyRangeSelectionFromBox();
+        showToast('選択範囲ボックスを動かすと範囲内のメッシュが選択されます');
+      } else {
+        selectRangeBoxGroup.visible = false;
+        if (currentAppMode !== 'delete') {
+          if (selectedMeshes.size > 0) {
+            pivotAnchor.visible = true;
+            setGizmoMode(gizmoMode);
+          } else {
+            transformControls.detach();
+            transformControls.visible = false;
+            transformControls.enabled = false;
+          }
+        }
+      }
+    }
+
+    rangeSelectBtn.addEventListener('click', () => {
+      setRangeSelectMode(!isRangeSelectActive);
+    });
+
     function switchAppMode(mode) {
       currentAppMode = mode;
 
@@ -894,6 +1009,10 @@
       tabDeleteBtn.className = 'mode-tab-btn' + (mode === 'delete' ? ' active-delete' : '');
 
       if (mode === 'delete') {
+        isRangeSelectActive = false;
+        rangeSelectBtn.classList.remove('mode-active');
+        selectRangeBoxGroup.visible = false;
+
         selectionPanelSection.style.display = 'none';
         combineGroupControlsArea.style.display = 'none';
         deleteModeSection.style.display = 'flex';
@@ -927,7 +1046,13 @@
 
         hudHint.innerHTML = '<strong>操作:</strong> タップ: 選択 ｜ <strong>矢印ドラッグ: 中心・軸調整</strong> ｜ 空白ドラッグ: 視点回転';
 
-        if (selectedMeshes.size > 0) {
+        if (isRangeSelectActive && loadedRoot) {
+          selectRangeBoxGroup.visible = true;
+          transformControls.setMode('translate');
+          transformControls.attach(selectRangeBoxGroup);
+          transformControls.visible = true;
+          transformControls.enabled = true;
+        } else if (selectedMeshes.size > 0) {
           pivotAnchor.visible = true;
           setGizmoMode(gizmoMode);
         } else {
@@ -1189,7 +1314,7 @@
       gizmoRotateBtn.classList.toggle('gizmo-active', mode === 'rotate');
       gizmoHideBtn.classList.toggle('gizmo-active', mode === 'none');
 
-      if (currentAppMode === 'delete') return;
+      if (currentAppMode === 'delete' || isRangeSelectActive) return;
 
       if (!pivotAnchor.visible || mode === 'none') {
         transformControls.detach();
@@ -1275,10 +1400,12 @@
       pivotAnchor.position.copy(vec3Pos);
       pivotAnchor.quaternion.copy(effectiveQuat);
 
-      if (currentAppMode !== 'delete') {
+      if (currentAppMode !== 'delete' && !isRangeSelectActive) {
         pivotAnchor.visible = true;
         syncUIFromPivotAnchor();
         setGizmoMode(gizmoMode);
+      } else {
+        syncUIFromPivotAnchor();
       }
     }
 
@@ -1301,7 +1428,7 @@
     function computeAutoCenterAndOrientation() {
       if (selectedMeshes.size === 0) {
         pivotAnchor.visible = false;
-        if (currentAppMode !== 'delete') {
+        if (currentAppMode !== 'delete' && !isRangeSelectActive) {
           transformControls.detach();
           transformControls.visible = false;
           transformControls.enabled = false;
@@ -1618,7 +1745,7 @@
       hasCustomPivotPos = false;
       currentPivotWorldQuat.identity();
       pivotAnchor.visible = false;
-      if (currentAppMode !== 'delete') {
+      if (currentAppMode !== 'delete' && !isRangeSelectActive) {
         transformControls.detach();
         transformControls.visible = false;
         transformControls.enabled = false;
@@ -1646,6 +1773,7 @@
       resetRotAxisBtn.disabled = !hasSel;
       applyMeshPivotOnlyBtn.disabled = !hasSel;
       testSelectedMeshBtn.disabled = !hasSel;
+      rangeSelectBtn.disabled = !hasModel || selectableMeshes.length === 0;
       selectAllBtn.disabled = !hasModel || selectableMeshes.length === 0;
       clearSelectionBtn.disabled = selectedMeshes.size === 0;
 
@@ -2067,6 +2195,12 @@
       loader.load(url, (gltf) => {
         clearAllSelections();
         clearDeletePreviewOverlays();
+        isRangeSelectActive = false;
+        rangeSelectBtn.classList.remove('mode-active');
+        selectRangeBoxGroup.visible = false;
+        selectRangeBoxGroup.position.set(0, 0, 0);
+        selectRangeBoxGroup.scale.set(1, 1, 1);
+
         if (loadedRoot) {
           scene.remove(loadedRoot);
         }
@@ -2113,6 +2247,7 @@
         }
 
         initDeleteBoxToModelCenter();
+        initSelectBoxToModelCenter();
         if (currentAppMode === 'delete') {
           deleteRangeBoxGroup.visible = true;
           setDeleteGizmoMode(delGizmoMode);
@@ -2136,6 +2271,9 @@
       logStatus('GLB書き出し処理を開始しています...');
       resetActiveTestRotation();
       clearDeletePreviewOverlays();
+      isRangeSelectActive = false;
+      rangeSelectBtn.classList.remove('mode-active');
+      selectRangeBoxGroup.visible = false;
 
       const previouslySelected = Array.from(selectedMeshes);
       clearAllSelections();
