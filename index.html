@@ -1480,14 +1480,20 @@
       showToast('軸の傾きを水平（0°）にリセットしました');
     });
 
-    function applyMatrixSafelyToGeometry(geometry, matrix) {
-      geometry.applyMatrix4(matrix);
-
-      if (matrix.determinant() < 0) {
+    function flipIndexedWinding(geometry) {
+      const indexAttr = geometry.index;
+      if (indexAttr) {
+        for (let i = 0; i < indexAttr.count; i += 3) {
+          const b = indexAttr.getX(i + 1);
+          const c = indexAttr.getX(i + 2);
+          indexAttr.setX(i + 1, c);
+          indexAttr.setX(i + 2, b);
+        }
+        indexAttr.needsUpdate = true;
+      } else {
         const posAttr = geometry.attributes.position;
         const normAttr = geometry.attributes.normal;
         const uvAttr = geometry.attributes.uv;
-
         for (let i = 0; i < posAttr.count; i += 3) {
           const x1 = posAttr.getX(i + 1), y1 = posAttr.getY(i + 1), z1 = posAttr.getZ(i + 1);
           const x2 = posAttr.getX(i + 2), y2 = posAttr.getY(i + 2), z2 = posAttr.getZ(i + 2);
@@ -1512,7 +1518,18 @@
         if (normAttr) normAttr.needsUpdate = true;
         if (uvAttr) uvAttr.needsUpdate = true;
       }
-      geometry.computeVertexNormals();
+    }
+
+    function applyMatrixSafelyToGeometry(geometry, matrix) {
+      geometry.applyMatrix4(matrix);
+      if (matrix.determinant() < 0) {
+        flipIndexedWinding(geometry);
+      }
+      if (!geometry.attributes.normal) {
+        geometry.computeVertexNormals();
+      } else if (matrix.determinant() < 0) {
+        geometry.computeVertexNormals();
+      }
     }
 
     function setMeshTransformOriginAndOrientation(mesh, targetWorldPos, targetWorldQuat) {
@@ -1532,14 +1549,14 @@
         .invert()
         .multiply(oldWorldMatrix);
 
-      let geo = mesh.geometry.clone();
-      if (geo.index) {
-        geo = geo.toNonIndexed();
-      }
+      const geo = mesh.geometry.clone();
       applyMatrixSafelyToGeometry(geo, geoTransformMatrix);
       geo.computeBoundingBox();
       geo.computeBoundingSphere();
+
+      const oldGeo = mesh.geometry;
       mesh.geometry = geo;
+      if (oldGeo && oldGeo !== geo) oldGeo.dispose();
 
       if (mesh.parent) {
         mesh.parent.updateWorldMatrix(true, false);
@@ -2048,10 +2065,11 @@
         targetWorldMat = existingMesh.matrixWorld.clone();
 
         if (existingMesh.geometry) {
-          let origGeo = existingMesh.geometry.clone();
-          if (origGeo.index) origGeo = origGeo.toNonIndexed();
+          const origGeo = existingMesh.geometry.clone();
           origGeo.applyMatrix4(existingMesh.matrixWorld);
-          
+          if (existingMesh.matrixWorld.determinant() < 0) {
+            flipIndexedWinding(origGeo);
+          }
           const tempMesh = new THREE.Mesh(origGeo, existingMesh.material);
           meshesToCombine.unshift(tempMesh);
         }
@@ -2073,6 +2091,7 @@
 
       const targetWorldInv = targetWorldMat.clone().invert();
       const normalizedGeos = [];
+      let allIndexed = true;
 
       meshesToCombine.forEach(mesh => {
         if (!mesh.geometry || !mesh.geometry.attributes.position) return;
@@ -2085,12 +2104,12 @@
         mesh.updateWorldMatrix(true, false);
         const toNewLocalMat = new THREE.Matrix4().multiplyMatrices(targetWorldInv, mesh.matrixWorld);
 
-        let geo = mesh.geometry.clone();
-        if (geo.index) {
-          geo = geo.toNonIndexed();
-        }
-
+        const geo = mesh.geometry.clone();
         applyMatrixSafelyToGeometry(geo, toNewLocalMat);
+
+        if (!geo.index) {
+          allIndexed = false;
+        }
 
         const posCount = geo.attributes.position.count;
         if (!geo.attributes.uv) {
@@ -2114,31 +2133,38 @@
         return;
       }
 
-      const mergedGeometry = BufferGeometryUtils.mergeGeometries(normalizedGeos, false);
+      const geosForMerge = allIndexed
+        ? normalizedGeos
+        : normalizedGeos.map(g => (g.index ? g.toNonIndexed() : g));
+
+      let mergedGeometry = BufferGeometryUtils.mergeGeometries(geosForMerge, false);
       normalizedGeos.forEach(g => g.dispose());
+      if (!allIndexed) {
+        geosForMerge.forEach(g => g.dispose());
+      }
 
       if (!mergedGeometry) {
         logStatus('ジオメトリの結合処理に失敗しました', true);
         return;
       }
 
+      if (!mergedGeometry.index && typeof BufferGeometryUtils.mergeVertices === 'function') {
+        const welded = BufferGeometryUtils.mergeVertices(mergedGeometry, 1e-5);
+        if (welded && welded.index && welded.index.count > 0) {
+          mergedGeometry.dispose();
+          mergedGeometry = welded;
+        }
+      }
+
       mergedGeometry.computeBoundingBox();
       mergedGeometry.computeBoundingSphere();
 
-      let cleanMaterial;
-      if (baseSourceMaterial) {
-        cleanMaterial = baseSourceMaterial.clone();
-        cleanMaterial.name = `${prefix}_CombinedMat`;
-        cleanMaterial.side = THREE.DoubleSide;
-      } else {
-        cleanMaterial = new THREE.MeshStandardMaterial({
-          name: `${prefix}_CombinedMat`,
-          color: new THREE.Color(0x888888),
-          roughness: 0.6,
-          metalness: 0.2,
-          side: THREE.DoubleSide
-        });
-      }
+      const cleanMaterial = baseSourceMaterial || new THREE.MeshStandardMaterial({
+        name: `${prefix}_CombinedMat`,
+        color: new THREE.Color(0x888888),
+        roughness: 0.6,
+        metalness: 0.2
+      });
 
       const mergedMesh = new THREE.Mesh(mergedGeometry, cleanMaterial);
       mergedMesh.name = targetMeshName;
@@ -2158,6 +2184,9 @@
         if (idx !== -1) {
           selectableMeshes.splice(idx, 1);
         }
+        if (oldMesh.geometry && oldMesh.geometry.dispose) {
+          oldMesh.geometry.dispose();
+        }
       });
 
       selectableMeshes.push(mergedMesh);
@@ -2166,11 +2195,11 @@
 
       const newEntry = { type: 'mergedMesh', object: mergedMesh };
       createdItems.push(newEntry);
-      
+
       editingTarget = null;
       groupNameInput.value = '';
       updateUI();
-      logStatus(`「${targetMeshName}」としてテクスチャ・姿勢を保持して上書き結合完了`);
+      logStatus(`「${targetMeshName}」としてサイズを抑えつつ上書き結合完了`);
       showToast(`「${targetMeshName}」に上書き結合しました`);
     }
 
