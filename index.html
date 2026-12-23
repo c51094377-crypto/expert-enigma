@@ -1607,6 +1607,17 @@
       showToast(`「${firstMesh.name}」のローカル軸で回転テストします`);
     });
 
+    function createHighlightMaterial(mat, isSelected) {
+      const m = mat.clone();
+      if ('emissive' in m) {
+        m.emissive = new THREE.Color(isSelected ? 0x1d4ed8 : 0x991b1b);
+        m.emissiveIntensity = isSelected ? 0.55 : 0.45;
+      } else if ('color' in m) {
+        m.color.lerp(new THREE.Color(isSelected ? 0x3b82f6 : 0xef4444), isSelected ? 0.45 : 0.4);
+      }
+      return m;
+    }
+
     function applyHighlight(mesh) {
       if (highlightOverlays.has(mesh.uuid)) return;
 
@@ -1614,19 +1625,10 @@
         originalMaterials.set(mesh.uuid, mesh.material);
       }
 
-      const cloneMat = (mat) => {
-        const m = mat.clone();
-        if ('emissive' in m) {
-          m.emissive = new THREE.Color(0x1d4ed8);
-          m.emissiveIntensity = 0.55;
-        } else if ('color' in m) {
-          m.color.lerp(new THREE.Color(0x3b82f6), 0.45);
-        }
-        return m;
-      };
-      mesh.material = Array.isArray(mesh.material)
-        ? mesh.material.map(cloneMat)
-        : cloneMat(mesh.material);
+      const srcMat = originalMaterials.get(mesh.uuid);
+      mesh.material = Array.isArray(srcMat)
+        ? srcMat.map(m => createHighlightMaterial(m, true))
+        : createHighlightMaterial(srcMat, true);
 
       const wireGeo = new THREE.WireframeGeometry(mesh.geometry);
       const wireMat = new THREE.LineBasicMaterial({
@@ -1657,14 +1659,21 @@
         highlightOverlays.delete(mesh.uuid);
       }
 
-      if (!groupedMeshes.has(mesh) && originalMaterials.has(mesh.uuid)) {
+      if (originalMaterials.has(mesh.uuid)) {
         if (Array.isArray(mesh.material)) {
           mesh.material.forEach(m => m.dispose());
-        } else {
+        } else if (mesh.material) {
           mesh.material.dispose();
         }
-        mesh.material = originalMaterials.get(mesh.uuid);
-        originalMaterials.delete(mesh.uuid);
+        if (groupedMeshes.has(mesh)) {
+          const srcMat = originalMaterials.get(mesh.uuid);
+          mesh.material = Array.isArray(srcMat)
+            ? srcMat.map(m => createHighlightMaterial(m, false))
+            : createHighlightMaterial(srcMat, false);
+        } else {
+          mesh.material = originalMaterials.get(mesh.uuid);
+          originalMaterials.delete(mesh.uuid);
+        }
       }
     }
 
@@ -1675,19 +1684,12 @@
         originalMaterials.set(mesh.uuid, mesh.material);
       }
 
-      const cloneMat = (mat) => {
-        const m = mat.clone();
-        if ('emissive' in m) {
-          m.emissive = new THREE.Color(0x991b1b);
-          m.emissiveIntensity = 0.45;
-        } else if ('color' in m) {
-          m.color.lerp(new THREE.Color(0xef4444), 0.4);
-        }
-        return m;
-      };
-      mesh.material = Array.isArray(mesh.material)
-        ? mesh.material.map(cloneMat)
-        : cloneMat(mesh.material);
+      if (!selectedMeshes.has(mesh)) {
+        const srcMat = originalMaterials.get(mesh.uuid);
+        mesh.material = Array.isArray(srcMat)
+          ? srcMat.map(m => createHighlightMaterial(m, false))
+          : createHighlightMaterial(srcMat, false);
+      }
 
       const wireGeo = new THREE.WireframeGeometry(mesh.geometry);
       const wireMat = new THREE.LineBasicMaterial({
@@ -1713,7 +1715,7 @@
       if (!selectedMeshes.has(mesh) && originalMaterials.has(mesh.uuid)) {
         if (Array.isArray(mesh.material)) {
           mesh.material.forEach(m => m.dispose());
-        } else {
+        } else if (mesh.material) {
           mesh.material.dispose();
         }
         mesh.material = originalMaterials.get(mesh.uuid);
@@ -2149,7 +2151,7 @@
       }
 
       if (!mergedGeometry.index && typeof BufferGeometryUtils.mergeVertices === 'function') {
-        const welded = BufferGeometryUtils.mergeVertices(mergedGeometry, 1e-5);
+        const welded = BufferGeometryUtils.mergeVertices(mergedGeometry, 1e-4);
         if (welded && welded.index && welded.index.count > 0) {
           mergedGeometry.dispose();
           mergedGeometry = welded;
