@@ -2042,6 +2042,14 @@
       const pivotWorldPos = pivotAnchor.position.clone();
       const pivotWorldQuat = pivotAnchor.quaternion.clone();
 
+      let originalParentGroup = null;
+      for (const m of meshesToCombine) {
+        if (m.parent && m.parent !== loadedRoot) {
+          originalParentGroup = m.parent;
+          break;
+        }
+      }
+
       clearAllSelections();
       meshesToCombine.forEach(m => {
         if (groupedMeshes.has(m)) {
@@ -2062,6 +2070,9 @@
         const existingMesh = editingTarget.object;
         targetMeshName = existingMesh.name;
         baseSourceMaterial = Array.isArray(existingMesh.material) ? existingMesh.material[0] : existingMesh.material;
+        if (!originalParentGroup && existingMesh.parent && existingMesh.parent !== loadedRoot) {
+          originalParentGroup = existingMesh.parent;
+        }
 
         existingMesh.updateWorldMatrix(true, false);
         targetWorldMat = existingMesh.matrixWorld.clone();
@@ -2171,10 +2182,11 @@
       const mergedMesh = new THREE.Mesh(mergedGeometry, cleanMaterial);
       mergedMesh.name = targetMeshName;
 
-      loadedRoot.add(mergedMesh);
-      loadedRoot.updateMatrixWorld(true);
-      const rootInvMat = loadedRoot.matrixWorld.clone().invert();
-      const localMat = new THREE.Matrix4().multiplyMatrices(rootInvMat, targetWorldMat);
+      const destinationParent = originalParentGroup || loadedRoot;
+      destinationParent.add(mergedMesh);
+      destinationParent.updateMatrixWorld(true);
+      const parentInvMat = destinationParent.matrixWorld.clone().invert();
+      const localMat = new THREE.Matrix4().multiplyMatrices(parentInvMat, targetWorldMat);
       localMat.decompose(mergedMesh.position, mergedMesh.quaternion, mergedMesh.scale);
       mergedMesh.updateMatrixWorld(true);
 
